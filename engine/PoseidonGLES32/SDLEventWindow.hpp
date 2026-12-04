@@ -339,8 +339,8 @@ class SDLEventWindow
                     for (int i=0; i<g_numMobileButtons; ++i) {
                         if (!inGameplay && g_mobileButtons[i].data != SDL_SCANCODE_ESCAPE) continue;
                         
-                        float dx = event.tfinger.x - g_mobileButtons[i].x;
-                        float dy = (event.tfinger.y - g_mobileButtons[i].y) * _height / (float)_width;
+                        float dx = (event.tfinger.x - g_mobileButtons[i].x) * _width / (float)_height;
+                        float dy = event.tfinger.y - g_mobileButtons[i].y;
                         float distSq = dx*dx + dy*dy;
                         if (distSq < g_mobileButtons[i].r * g_mobileButtons[i].r) {
                             if (distSq < closestDist) {
@@ -364,6 +364,10 @@ class SDLEventWindow
                         else if (type == VB_ADS_LOOK) { t->isLook = true; SDLInput_BufferMouseButton(1, true); }
                         else if (type == VB_ZOOM_LOOK) { t->isLook = true; SDLInput_BufferKeyEvent(SDL_SCANCODE_KP_PLUS, true, Poseidon::Foundation::GlobalTickCount()); }
                         else if (type == VB_KEY) { SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[closestBtn].data, true, Poseidon::Foundation::GlobalTickCount()); }
+                        else if (type == VB_TOGGLE) {
+                            g_mobileRenderState[closestBtn].toggled = !g_mobileRenderState[closestBtn].toggled;
+                            SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[closestBtn].data, g_mobileRenderState[closestBtn].toggled, Poseidon::Foundation::GlobalTickCount());
+                        }
                         else if (type == VB_ACTION) { t->isAction = true; }
                     } else if (!inGameplay) {
                         // Menus: Map absolute position

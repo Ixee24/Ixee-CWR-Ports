@@ -1773,31 +1773,77 @@ static void DrawMobileControls() {
     ImGuiIO& io = ImGui::GetIO();
     float w = io.DisplaySize.x;
     float h = io.DisplaySize.y;
+    ImFont* font = ImGui::GetFont();
 
     for (int i = 0; i < g_numMobileButtons; ++i) {
-        float bx = g_mobileButtons[i].x * w;
-        float by = g_mobileButtons[i].y * h;
-        float br = g_mobileButtons[i].r * h; // radius scales with height
-        
-        if (!inGameplay && g_mobileButtons[i].data != SDL_SCANCODE_ESCAPE) continue;
+        const auto& btn = g_mobileButtons[i];
+        const auto& state = ::g_mobileRenderState[i];
 
-        if (!::g_mobileRenderState[i].active) {
-            draw->AddCircleFilled(ImVec2(bx, by), br, IM_COL32(255, 255, 255, 40));
-            draw->AddCircle(ImVec2(bx, by), br, IM_COL32(255, 255, 255, 80));
-            float fontSize = ImGui::GetFontSize() * 1.5f;
-            ImVec2 txtSize = ImGui::GetFont()->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, g_mobileButtons[i].name);
-            draw->AddText(ImGui::GetFont(), fontSize, ImVec2(bx - txtSize.x*0.5f, by - txtSize.y*0.5f), IM_COL32(255, 255, 255, 200), g_mobileButtons[i].name);
+        if (!inGameplay && btn.data != SDL_SCANCODE_ESCAPE)
+            continue;
+
+        float bx = btn.x * w;
+        float by = btn.y * h;
+        float br = btn.r * h; // radius scales with height
+
+        const bool isPressed = state.active || (btn.type == VB_TOGGLE && state.toggled);
+
+        // Subtle tactical color coding by button role
+        ImU32 fillCol = isPressed ? IM_COL32(30, 40, 50, 150) : IM_COL32(15, 20, 26, 105);
+        ImU32 ringCol = isPressed ? IM_COL32(255, 255, 255, 190) : IM_COL32(235, 240, 245, 115);
+        if (btn.type == VB_FIRE_LOOK) {
+            fillCol = isPressed ? IM_COL32(180, 45, 40, 155) : IM_COL32(110, 28, 25, 105);
+            ringCol = isPressed ? IM_COL32(255, 130, 120, 210) : IM_COL32(235, 95, 85, 145);
+        } else if (btn.type == VB_TOGGLE && state.toggled) {
+            fillCol = IM_COL32(35, 120, 75, 150);
+            ringCol = IM_COL32(110, 240, 165, 210);
+        } else if (btn.type == VB_ADS_LOOK || btn.type == VB_ZOOM_LOOK || btn.type == VB_ACTION) {
+            ringCol = isPressed ? IM_COL32(150, 215, 255, 210) : IM_COL32(130, 185, 220, 135);
+        }
+
+        draw->AddCircleFilled(ImVec2(bx, by), br, fillCol, 32);
+        draw->AddCircle(ImVec2(bx, by), br, ringCol, 32, isPressed ? 2.2f : 1.5f);
+
+        if (btn.type == VB_WASD) {
+            // Virtual thumbstick: inner deadzone ring + 4 cardinal ticks + clamped knob
+            draw->AddCircle(ImVec2(bx, by), br * 0.35f, IM_COL32(255, 255, 255, 55), 24, 1.0f);
+            float tickIn = br * 0.78f;
+            float tickOut = br * 0.94f;
+            draw->AddLine(ImVec2(bx, by - tickOut), ImVec2(bx, by - tickIn), IM_COL32(255, 255, 255, 90), 1.5f);
+            draw->AddLine(ImVec2(bx, by + tickIn), ImVec2(bx, by + tickOut), IM_COL32(255, 255, 255, 90), 1.5f);
+            draw->AddLine(ImVec2(bx - tickOut, by), ImVec2(bx - tickIn, by), IM_COL32(255, 255, 255, 90), 1.5f);
+            draw->AddLine(ImVec2(bx + tickIn, by), ImVec2(bx + tickOut, by), IM_COL32(255, 255, 255, 90), 1.5f);
+
+            float kx = state.active ? state.currX * w : bx;
+            float ky = state.active ? state.currY * h : by;
+            float dx = kx - bx;
+            float dy = ky - by;
+            float dist = std::sqrt(dx * dx + dy * dy);
+            if (dist > br) {
+                kx = bx + (dx / dist) * br;
+                ky = by + (dy / dist) * br;
+            }
+            draw->AddCircleFilled(ImVec2(kx, ky), br * 0.42f,
+                                  state.active ? IM_COL32(255, 255, 255, 175) : IM_COL32(255, 255, 255, 80), 24);
         } else {
-            draw->AddCircleFilled(ImVec2(bx, by), br, IM_COL32(255, 255, 255, 60));
-            draw->AddCircle(ImVec2(bx, by), br, IM_COL32(255, 255, 255, 100));
-            float cx = ::g_mobileRenderState[i].currX * w;
-            float cy = ::g_mobileRenderState[i].currY * h;
-            
-            float dx = cx - bx; float dy = cy - by;
-            float dist = std::sqrt(dx*dx + dy*dy);
-            if (dist > br) { cx = bx + (dx/dist)*br; cy = by + (dy/dist)*br; }
-            
-            draw->AddCircleFilled(ImVec2(cx, cy), br * 0.6f, IM_COL32(255, 255, 255, 150));
+            if (state.active) {
+                float cx = state.currX * w;
+                float cy = state.currY * h;
+                float dx = cx - bx;
+                float dy = cy - by;
+                float dist = std::sqrt(dx * dx + dy * dy);
+                if (dist > br) {
+                    cx = bx + (dx / dist) * br;
+                    cy = by + (dy / dist) * br;
+                }
+                draw->AddCircleFilled(ImVec2(cx, cy), br * 0.45f, IM_COL32(255, 255, 255, 110), 24);
+            }
+
+            float fontSize = std::clamp(br * 0.42f, 12.0f, ImGui::GetFontSize() * 1.5f);
+            ImVec2 txtSize = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, btn.name);
+            ImVec2 txtPos(bx - txtSize.x * 0.5f, by - txtSize.y * 0.5f);
+            draw->AddText(font, fontSize, ImVec2(txtPos.x + 1.0f, txtPos.y + 1.0f), IM_COL32(0, 0, 0, 180), btn.name);
+            draw->AddText(font, fontSize, txtPos, isPressed ? IM_COL32(255, 255, 255, 245) : IM_COL32(245, 245, 245, 210), btn.name);
         }
     }
 }

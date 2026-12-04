@@ -37,26 +37,31 @@ extern Engine* ::Poseidon::GEngine;
 
 #ifdef __ANDROID__
 VirtualButtonDef g_mobileButtons[] = {
-    {"Fire", 0.08f, 0.33f, 0.11f, VB_FIRE_LOOK, 0, 0}, // LEFT FIRE
-    {"Move", 0.15f, 0.7f, 0.12f, VB_WASD, 0, 0},
-    {"ADS", 0.95f, 0.48f, 0.07f, VB_KEY, SDL_SCANCODE_V, 0},
-    {"Zoom", 0.84f, 0.5f, 0.07f, VB_ZOOM_LOOK, 0, 0},
-    {"Fire", 0.85f, 0.65f, 0.09f, VB_FIRE_LOOK, 0, 0},
-    {"Action\n(Drag)", 0.875f, 0.49f, 0.07f, VB_ACTION, 0, 0},
-    {"Freelook", 0.88f, 0.34f, 0.05f, VB_LOOK, SDL_SCANCODE_LALT, 0},
-    {"Reload", 0.95f, 0.30f, 0.05f, VB_KEY, SDL_SCANCODE_R, 0},
-    {"Q", 0.95f, 0.74f, 0.05f, VB_KEY, SDL_SCANCODE_Q, 0},
-    {"Crouch", 0.95f, 0.85f, 0.06f, VB_KEY, SDL_SCANCODE_Q, 0}, // INTEGRATE IT WITH PRONE (Z), TAP TO CROUCH, HOLD TO PRONE
-    {"Prone", 0.85f, 0.85f, 0.06f, VB_KEY, SDL_SCANCODE_Z, 0},
-    {"Time", 0.70f, 0.08f, 0.05f, VB_KEY, SDL_SCANCODE_O, 0},
-    {"Compass", 0.79f, 0.08f, 0.05f, VB_KEY, SDL_SCANCODE_K, 0},
-    {"Map", 0.88f, 0.08f, 0.05f, VB_KEY, SDL_SCANCODE_M, 0},
-    {"ESC", 0.96f, 0.08f, 0.05f, VB_KEY, SDL_SCANCODE_ESCAPE, 0},
-    {"Bino", 0.79f, 0.20f, 0.06f, VB_KEY, SDL_SCANCODE_B, 0},
-    {"Firemode", 0.96f, 0.20f, 0.05f, VB_KEY, SDL_SCANCODE_SPACE, 0},
-    {"TP/FP", 0.70f, 0.20f, 0.05f, VB_KEY, SDL_SCANCODE_KP_ENTER, 0},
-    {"Shift", 0.95f, 0.62f, 0.05f, VB_KEY, SDL_SCANCODE_LSHIFT, 0},
-    {"Chat/Channels", 0.88f, 0.20f, 0.05f, VB_KEY, SDL_SCANCODE_SLASH, 0},
+    // Left side: movement stick, sprint toggle, left-hand fire, freelook
+    {"Move",     0.13f, 0.72f, 0.125f, VB_WASD,      0, 0},
+    {"Sprint",   0.26f, 0.80f, 0.048f, VB_TOGGLE,    SDL_SCANCODE_LSHIFT, 0},
+    {"Fire",     0.10f, 0.42f, 0.075f, VB_FIRE_LOOK, 0, 0},
+    {"Freelook", 0.22f, 0.46f, 0.050f, VB_LOOK,      SDL_SCANCODE_LALT, 0},
+
+    // Right side: primary combat, optics, action menu, stance
+    {"Fire",     0.81f, 0.72f, 0.085f, VB_FIRE_LOOK, 0, 0},
+    {"ADS",      0.93f, 0.56f, 0.056f, VB_KEY,       SDL_SCANCODE_V, 0},
+    {"Zoom",     0.81f, 0.53f, 0.052f, VB_ZOOM_LOOK, 0, 0},
+    {"Action",   0.70f, 0.64f, 0.054f, VB_ACTION,    0, 0},
+    {"Reload",   0.93f, 0.40f, 0.048f, VB_KEY,       SDL_SCANCODE_R, 0},
+    {"Weapon",   0.93f, 0.25f, 0.048f, VB_KEY,       SDL_SCANCODE_SPACE, 0},
+    {"Bino",     0.81f, 0.36f, 0.048f, VB_KEY,       SDL_SCANCODE_B, 0},
+    {"Stand",    0.94f, 0.73f, 0.048f, VB_KEY,       SDL_SCANCODE_Q, 0},
+    {"Prone",    0.93f, 0.87f, 0.052f, VB_KEY,       SDL_SCANCODE_Z, 0},
+
+    // Top utility bar
+    {"Chat",     0.535f, 0.07f, 0.040f, VB_KEY,      SDL_SCANCODE_SLASH, 0},
+    {"3rd",      0.605f, 0.07f, 0.040f, VB_KEY,      SDL_SCANCODE_KP_ENTER, 0},
+    {"NVG",      0.675f, 0.07f, 0.040f, VB_KEY,      SDL_SCANCODE_N, 0},
+    {"Watch",    0.745f, 0.07f, 0.040f, VB_KEY,      SDL_SCANCODE_O, 0},
+    {"Compass",  0.815f, 0.07f, 0.040f, VB_KEY,      SDL_SCANCODE_K, 0},
+    {"Map",      0.885f, 0.07f, 0.040f, VB_KEY,      SDL_SCANCODE_M, 0},
+    {"ESC",      0.955f, 0.07f, 0.040f, VB_KEY,      SDL_SCANCODE_ESCAPE, 0},
 };
 extern const int g_numMobileButtons = sizeof(g_mobileButtons) / sizeof(g_mobileButtons[0]);
 

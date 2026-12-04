@@ -7,6 +7,7 @@ Run after every upstream merge/rebase burst to catch regressions early.
 from __future__ import annotations
 
 import json
+import math
 import re
 import subprocess
 import sys
@@ -115,6 +116,32 @@ def check_touch_odr(errors: list[str]) -> None:
             errors.append(f"{rel}: must include <Poseidon/Input/AndroidTouch.hpp>")
         if struct_re.search(text):
             errors.append(f"ODR violation: duplicate VirtualButtonDef definition in {rel}")
+
+    # Verify touch layout bounds, array capacity (<= 32), and zero overlaps at 16:9 & 20:9
+    input_sdl = read_text("engine/Poseidon/Input/InputProcessingSdl.cpp")
+    btn_re = re.compile(
+        r'\{\s*"([^"]+)"\s*,\s*([0-9.]+)f\s*,\s*([0-9.]+)f\s*,\s*([0-9.]+)f\s*,',
+    )
+    buttons = [
+        (m.group(1), float(m.group(2)), float(m.group(3)), float(m.group(4)))
+        for m in btn_re.finditer(input_sdl)
+    ]
+    if not buttons:
+        errors.append("InputProcessingSdl.cpp: failed to parse g_mobileButtons[]")
+        return
+    if len(buttons) > 32:
+        errors.append(f"InputProcessingSdl.cpp: {len(buttons)} mobile buttons exceeds g_mobileRenderState[32]")
+
+    for aspect in (16.0 / 9.0, 20.0 / 9.0):
+        for i, (n1, x1, y1, r1) in enumerate(buttons):
+            if not (0.0 < x1 < 1.0 and 0.0 < y1 < 1.0):
+                errors.append(f"Touch button '{n1}' out of bounds: ({x1}, {y1})")
+            for n2, x2, y2, r2 in buttons[i + 1 :]:
+                dist = math.hypot((x1 - x2) * aspect, y1 - y2)
+                if dist < (r1 + r2) * 0.98:
+                    errors.append(
+                        f"Touch button overlap at aspect {aspect:.2f}: '{n1}' and '{n2}' (dist={dist:.3f} < {r1 + r2:.3f})"
+                    )
 
 
 def main() -> int:

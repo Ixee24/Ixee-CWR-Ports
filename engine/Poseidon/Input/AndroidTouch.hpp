@@ -29,6 +29,7 @@ struct VirtualButtonDef
 struct VirtualTouchRenderState
 {
     bool active = false;
+    bool toggled = false;
     float currX = 0.0f;
     float currY = 0.0f;
 };
