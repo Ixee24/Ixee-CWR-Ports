@@ -464,6 +464,15 @@ void EngineGLES32::ApplyPendingRenderScale()
     // MSAA sample count and the SSAA scale are both live knobs (dev panel
     // Render tab / GraphicsConfig).  Both default OFF.
     const float want = _pendingRenderScale < 1.001f ? 1.0f : _pendingRenderScale;
+    if (want <= 1.0f && _pendingMsaaSamples <= 1)
+    {
+        if (SSAAActive())
+            DestroySSAATarget();
+        _renderScale = 1.0f;
+        _msaaSamples = 0;
+        _msaaActive = false;
+        return;
+    }
     const int sw = static_cast<int>(winW * want + 0.5f);
     const int sh = static_cast<int>(winH * want + 0.5f);
     if (SSAAActive() && sw == _ssaaW && sh == _ssaaH && want == _renderScale && _pendingMsaaSamples == _msaaSamples)

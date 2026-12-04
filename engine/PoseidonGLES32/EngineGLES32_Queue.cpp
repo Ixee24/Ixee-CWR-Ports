@@ -90,12 +90,9 @@ void EngineGLES32::FlushQueue(QueueGLES32& queue, int index)
         // SelectVertexShader only rebinds the vao when the shader changes, so a
         // same-shader call can leave a different vao bound from another path.
         // bind _vaoScreen explicitly because it matches the TLVertex layout.
+        // BeginPass() calls InvalidatePipelineCache() when switching back to 3D,
+        // so consecutive 2D/map flushes can keep the pipeline cache hot.
         GLES32Bind::Vao(_vaoScreen);
-        // this direct vao bind desynchronizes the vao from _vertexShaderSel, which
-        // ApplyPipeline assumes stays paired with the shader selection.
-        // invalidate the pipeline cache so the next 3d draw reselects its shader
-        // and rebinds the mesh vao.
-        InvalidatePipelineCache();
 
         // upload indices.
         int indexOffset = 0;
