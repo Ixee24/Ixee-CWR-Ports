@@ -48,8 +48,23 @@ std::vector<std::string> FontSystem::RequiredFontsMissing()
     {
         QIFStreamB stream;
         stream.AutoOpen(path);
-        if (stream.rest() <= 0)
-            missing.emplace_back(path);
+        if (stream.rest() > 0)
+            continue;
+
+        // Remastered ships "Fonts/" (capital F) on disk; check alternate casing on case-sensitive FS.
+        std::string alt(path);
+        if (alt.rfind("fonts/", 0) == 0)
+            alt[0] = 'F';
+        else if (alt.rfind("Fonts/", 0) == 0)
+            alt[0] = 'f';
+        if (alt != path)
+        {
+            QIFStreamB altStream;
+            altStream.AutoOpen(alt.c_str());
+            if (altStream.rest() > 0)
+                continue;
+        }
+        missing.emplace_back(path);
     }
     return missing;
 }
