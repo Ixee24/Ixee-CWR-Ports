@@ -61,6 +61,8 @@ def check_android_guards(errors: list[str]) -> None:
             errors.append(f"CMakeLists.txt: missing critical Android/ARM64 flag {flag}")
     if "if(ANDROID)" not in root_cmake or "if(TRUE)" in root_cmake:
         errors.append("CMakeLists.txt: expected if(ANDROID) (not if(TRUE)) for PoseidonGLES32")
+    if "\nadd_subdirectory(tests/unit/apps/Studio)" in root_cmake:
+        errors.append("CMakeLists.txt: tests/unit/apps/Studio must be guarded by if(BUILD_TESTING)")
 
     gles_cmake = read_text("engine/PoseidonGLES32/CMakeLists.txt")
     if "CXX_STANDARD 20" not in gles_cmake:
