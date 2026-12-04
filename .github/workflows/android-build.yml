@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: [ "port/android-arm64", "main" ]
+    branches: [ "port/android-arm64" ]
   pull_request:
-    branches: [ "port/android-arm64", "main" ]
+    branches: [ "port/android-arm64" ]
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Setup Android NDK
         run: |
