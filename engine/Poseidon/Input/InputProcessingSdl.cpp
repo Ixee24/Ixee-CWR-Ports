@@ -33,55 +33,33 @@ using namespace Poseidon;
 extern World* ::Poseidon::GWorld;
 extern Engine* ::Poseidon::GEngine;
 
+#include <Poseidon/Input/AndroidTouch.hpp>
+
 #ifdef __ANDROID__
-enum {
-    VB_WASD = 1,
-    VB_LOOK = 2,
-    VB_FIRE_LOOK = 3,
-    VB_ADS_LOOK = 4,
-    VB_ACTION = 5,
-    VB_KEY = 6,
-    VB_ZOOM_LOOK = 7,
-    VB_TAPHOLD = 8,
-    VB_TOGGLE = 9
-};
-
-struct VirtualButtonDef {
-    const char* name;
-    float x, y, r;
-    int type;
-    int data;
-    int data2;
-};
-
 VirtualButtonDef g_mobileButtons[] = {
     {"Fire", 0.08f, 0.33f, 0.11f, VB_FIRE_LOOK, 0, 0}, // LEFT FIRE
-    {"Move", 0.15f, 0.7f, 0.12f, VB_WASD, 0},
-    {"ADS", 0.95f, 0.48f, 0.07f, VB_KEY, SDL_SCANCODE_V},
-    {"Zoom", 0.84f, 0.5f, 0.07f, VB_ZOOM_LOOK, 0},
-    {"Fire", 0.85f, 0.65f, 0.09f, VB_FIRE_LOOK, 0},
-    {"Action\n(Drag)", 0.875f, 0.49f, 0.07f, VB_ACTION, 0},
+    {"Move", 0.15f, 0.7f, 0.12f, VB_WASD, 0, 0},
+    {"ADS", 0.95f, 0.48f, 0.07f, VB_KEY, SDL_SCANCODE_V, 0},
+    {"Zoom", 0.84f, 0.5f, 0.07f, VB_ZOOM_LOOK, 0, 0},
+    {"Fire", 0.85f, 0.65f, 0.09f, VB_FIRE_LOOK, 0, 0},
+    {"Action\n(Drag)", 0.875f, 0.49f, 0.07f, VB_ACTION, 0, 0},
     {"Freelook", 0.88f, 0.34f, 0.05f, VB_LOOK, SDL_SCANCODE_LALT, 0},
-    {"Reload", 0.95f, 0.30f, 0.05f, VB_KEY, SDL_SCANCODE_R},
-    {"Q", 0.95f, 0.74f, 0.05f, VB_KEY, SDL_SCANCODE_Q},
-    {"Crouch", 0.95f, 0.85f, 0.06f, VB_KEY, SDL_SCANCODE_Q}, // INTEGRATE IT WITH PRONE (Z), TAP TO CROUCH, HOLD TO PRONE
-    {"Prone", 0.85f, 0.85f, 0.06f, VB_KEY, SDL_SCANCODE_Z},
-    {"Time", 0.70f, 0.08f, 0.05f, VB_KEY, SDL_SCANCODE_O},
-    {"Compass", 0.79f, 0.08f, 0.05f, VB_KEY, SDL_SCANCODE_K},
-    {"Map", 0.88f, 0.08f, 0.05f, VB_KEY, SDL_SCANCODE_M},
-    {"ESC", 0.96f, 0.08f, 0.05f, VB_KEY, SDL_SCANCODE_ESCAPE},
-    {"Bino", 0.79f, 0.20f, 0.06f, VB_KEY, SDL_SCANCODE_B},
-    {"Firemode", 0.96f, 0.20f, 0.05f, VB_KEY, SDL_SCANCODE_SPACE},
-    {"TP/FP", 0.70f, 0.20f, 0.05f, VB_KEY, SDL_SCANCODE_KP_ENTER},
-    {"Shift", 0.95f, 0.62f, 0.05f, VB_KEY, SDL_SCANCODE_LSHIFT},
-    {"Chat/Channels", 0.88f, 0.20f, 0.05f, VB_KEY, SDL_SCANCODE_SLASH},
+    {"Reload", 0.95f, 0.30f, 0.05f, VB_KEY, SDL_SCANCODE_R, 0},
+    {"Q", 0.95f, 0.74f, 0.05f, VB_KEY, SDL_SCANCODE_Q, 0},
+    {"Crouch", 0.95f, 0.85f, 0.06f, VB_KEY, SDL_SCANCODE_Q, 0}, // INTEGRATE IT WITH PRONE (Z), TAP TO CROUCH, HOLD TO PRONE
+    {"Prone", 0.85f, 0.85f, 0.06f, VB_KEY, SDL_SCANCODE_Z, 0},
+    {"Time", 0.70f, 0.08f, 0.05f, VB_KEY, SDL_SCANCODE_O, 0},
+    {"Compass", 0.79f, 0.08f, 0.05f, VB_KEY, SDL_SCANCODE_K, 0},
+    {"Map", 0.88f, 0.08f, 0.05f, VB_KEY, SDL_SCANCODE_M, 0},
+    {"ESC", 0.96f, 0.08f, 0.05f, VB_KEY, SDL_SCANCODE_ESCAPE, 0},
+    {"Bino", 0.79f, 0.20f, 0.06f, VB_KEY, SDL_SCANCODE_B, 0},
+    {"Firemode", 0.96f, 0.20f, 0.05f, VB_KEY, SDL_SCANCODE_SPACE, 0},
+    {"TP/FP", 0.70f, 0.20f, 0.05f, VB_KEY, SDL_SCANCODE_KP_ENTER, 0},
+    {"Shift", 0.95f, 0.62f, 0.05f, VB_KEY, SDL_SCANCODE_LSHIFT, 0},
+    {"Chat/Channels", 0.88f, 0.20f, 0.05f, VB_KEY, SDL_SCANCODE_SLASH, 0},
 };
 extern const int g_numMobileButtons = sizeof(g_mobileButtons) / sizeof(g_mobileButtons[0]);
 
-struct VirtualTouchRenderState {
-    bool active = false;
-    float currX = 0, currY = 0;
-};
 VirtualTouchRenderState g_mobileRenderState[32];
 #endif
 

@@ -194,7 +194,7 @@ endif()
 set(DIST_DIR "${CMAKE_SOURCE_DIR}/dist/${DIST_PRESET_NAME}")
 
 add_subdirectory(engine/Poseidon)
-if(TRUE)
+if(ANDROID)
     add_subdirectory(engine/PoseidonGLES32)
 else()
     add_subdirectory(engine/PoseidonGL33)

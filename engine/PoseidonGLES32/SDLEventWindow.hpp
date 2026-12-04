@@ -18,34 +18,9 @@ extern void SDLInput_BufferUICharEvent(const char* text);
 #include <Poseidon/Foundation/Framework/AppFrame.hpp>
 extern void SetSkipKeys(bool skip);
 #ifdef __ANDROID__
+#include <Poseidon/Input/AndroidTouch.hpp>
 extern void SDLInput_SetAbsoluteCursor(float x, float y);
 extern void SDLInput_BufferMouseWheel(float dy);
-
-enum {
-    VB_WASD = 1,
-    VB_LOOK = 2,
-    VB_FIRE_LOOK = 3,
-    VB_ADS_LOOK = 4,
-    VB_ACTION = 5,
-    VB_KEY = 6,
-    VB_ZOOM_LOOK = 7
-};
-
-struct VirtualButtonDef {
-    const char* name;
-    float x, y, r;
-    int type;
-    int data; 
-};
-
-extern VirtualButtonDef g_mobileButtons[];
-extern const int g_numMobileButtons;
-
-struct VirtualTouchRenderState {
-    bool active;
-    float currX, currY;
-};
-extern VirtualTouchRenderState g_mobileRenderState[32];
 #endif
 
 // SDL event-pump helper used by EngineGLES32.

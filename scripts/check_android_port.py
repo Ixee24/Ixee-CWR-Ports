@@ -58,11 +58,15 @@ def check_android_guards(errors: list[str]) -> None:
     for flag in ("-fsigned-char", "-fno-strict-aliasing"):
         if flag not in root_cmake:
             errors.append(f"CMakeLists.txt: missing critical Android/ARM64 flag {flag}")
-    if "PoseidonGLES32" not in root_cmake:
-        errors.append("CMakeLists.txt: missing PoseidonGLES32 subdirectory")
+    if "if(ANDROID)" not in root_cmake or "if(TRUE)" in root_cmake:
+        errors.append("CMakeLists.txt: expected if(ANDROID) (not if(TRUE)) for PoseidonGLES32")
+
+    gles_cmake = read_text("engine/PoseidonGLES32/CMakeLists.txt")
+    if "CXX_STANDARD 20" not in gles_cmake:
+        errors.append("engine/PoseidonGLES32/CMakeLists.txt: expected CXX_STANDARD 20")
 
     winmain = read_text("apps/cwr/Game/WinMain.cpp")
-    for token in ("__ANDROID__", "SDL_GetPrefPath", "TMPDIR"):
+    for token in ("__ANDROID__", "SDL_GetPrefPath", "TMPDIR", "std::atomic", "std::mutex"):
         if token not in winmain:
             errors.append(f"apps/cwr/Game/WinMain.cpp: missing {token} handling")
 
@@ -94,24 +98,23 @@ def check_vcpkg(errors: list[str]) -> None:
         errors.append("vcpkg.json: curl should use mbedtls for Android cross-compilation")
 
 
-def check_touch_odr(warnings: list[str]) -> None:
+def check_touch_odr(errors: list[str]) -> None:
+    if not (ROOT / "engine/Poseidon/Input/AndroidTouch.hpp").is_file():
+        errors.append("Missing shared header engine/Poseidon/Input/AndroidTouch.hpp")
+        return
+
     touch_files = [
         "engine/Poseidon/Input/InputProcessingSdl.cpp",
         "engine/PoseidonGLES32/SDLEventWindow.hpp",
         "engine/Poseidon/Dev/Debug/DebugOverlay.cpp",
     ]
-    defs: dict[str, str] = {}
-    struct_re = re.compile(r"struct VirtualButtonDef\s*\{(.*?)\};", re.S)
+    struct_re = re.compile(r"struct VirtualButtonDef\s*\{")
     for rel in touch_files:
-        m = struct_re.search(read_text(rel))
-        if m:
-            norm = " ".join(m.group(1).split())
-            defs[rel] = norm
-    if len(set(defs.values())) > 1:
-        warnings.append(
-            "ODR mismatch: VirtualButtonDef differs across "
-            + ", ".join(defs.keys())
-        )
+        text = read_text(rel)
+        if "Poseidon/Input/AndroidTouch.hpp" not in text:
+            errors.append(f"{rel}: must include <Poseidon/Input/AndroidTouch.hpp>")
+        if struct_re.search(text):
+            errors.append(f"ODR violation: duplicate VirtualButtonDef definition in {rel}")
 
 
 def main() -> int:
@@ -122,7 +125,7 @@ def main() -> int:
     check_android_targets(errors)
     check_android_guards(errors)
     check_vcpkg(errors)
-    check_touch_odr(warnings)
+    check_touch_odr(errors)
 
     for w in warnings:
         print(f"[WARN] {w}")

@@ -3,6 +3,7 @@
 #include <SDL3/SDL_scancode.h>
 #include <stdint.h>
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <string_view>
 #include <system_error>
@@ -1759,33 +1760,7 @@ void ProcessEvent(const SDL_Event& event)
 } // namespace DebugOverlay
 } // namespace Poseidon::Dev
 
-#ifdef __ANDROID__
-enum {
-    VB_WASD = 1,
-    VB_LOOK = 2,
-    VB_FIRE_LOOK = 3,
-    VB_ADS_LOOK = 4,
-    VB_ACTION = 5,
-    VB_KEY = 6,
-    VB_ZOOM_LOOK = 7
-};
-
-struct VirtualButtonDef {
-    const char* name;
-    float x, y, r;
-    int type;
-    int data; 
-};
-
-extern VirtualButtonDef g_mobileButtons[];
-extern const int g_numMobileButtons;
-
-struct VirtualTouchRenderState {
-    bool active;
-    float currX, currY;
-};
-extern VirtualTouchRenderState g_mobileRenderState[32];
-#endif
+#include <Poseidon/Input/AndroidTouch.hpp>
 
 namespace Poseidon::Dev {
 namespace DebugOverlay {
@@ -1819,7 +1794,7 @@ static void DrawMobileControls() {
             float cy = ::g_mobileRenderState[i].currY * h;
             
             float dx = cx - bx; float dy = cy - by;
-            float dist = sqrt(dx*dx + dy*dy);
+            float dist = std::sqrt(dx*dx + dy*dy);
             if (dist > br) { cx = bx + (dx/dist)*br; cy = by + (dy/dist)*br; }
             
             draw->AddCircleFilled(ImVec2(cx, cy), br * 0.6f, IM_COL32(255, 255, 255, 150));

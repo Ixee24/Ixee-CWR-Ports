@@ -29,26 +29,39 @@ int PASCAL WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR szCmdLine, int sw)
 #include <SDL3/SDL_timer.h>
 #include <SDL3/SDL.h>
 #include <jni.h>
+#include <atomic>
 #include <cstdlib>
+#include <mutex>
 #include <unistd.h>
 #include <string>
 
-extern "C" {
-    static bool g_folderPickerDone = false;
-    static std::string g_pickedFolder = "";
+namespace
+{
+std::atomic<bool> g_folderPickerDone{false};
+std::mutex g_folderPickerMutex;
+std::string g_pickedFolder;
+} // namespace
 
+extern "C" {
     JNIEXPORT void JNICALL Java_org_libsdl_app_SDLActivity_onNativeFolderPicked(JNIEnv* env, jclass cls, jstring path) {
+        std::string selected;
         if (path) {
             const char* str = env->GetStringUTFChars(path, nullptr);
-            g_pickedFolder = str;
-            env->ReleaseStringUTFChars(path, str);
+            if (str) {
+                selected = str;
+                env->ReleaseStringUTFChars(path, str);
+            }
         }
-        g_folderPickerDone = true;
+        {
+            std::lock_guard<std::mutex> lock(g_folderPickerMutex);
+            g_pickedFolder = std::move(selected);
+        }
+        g_folderPickerDone.store(true, std::memory_order_release);
     }
 }
 
 static std::string showFolderDialog() {
-    JNIEnv* env = (JNIEnv*)SDL_GetAndroidJNIEnv();
+    auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
     if (!env) return "";
 
     jclass activityClass = env->FindClass("org/libsdl/app/SDLActivity");
@@ -56,16 +69,20 @@ static std::string showFolderDialog() {
 
     jmethodID openPicker = env->GetStaticMethodID(activityClass, "openFolderPicker", "()V");
     if (!openPicker) return "";
-    
-    g_folderPickerDone = false;
-    g_pickedFolder = "";
-    
+
+    {
+        std::lock_guard<std::mutex> lock(g_folderPickerMutex);
+        g_pickedFolder.clear();
+    }
+    g_folderPickerDone.store(false, std::memory_order_release);
+
     env->CallStaticVoidMethod(activityClass, openPicker);
-    
-    while (!g_folderPickerDone) {
+
+    while (!g_folderPickerDone.load(std::memory_order_acquire)) {
         SDL_Delay(50);
     }
-    
+
+    std::lock_guard<std::mutex> lock(g_folderPickerMutex);
     return g_pickedFolder;
 }
 #endif
