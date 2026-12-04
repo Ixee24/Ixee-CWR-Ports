@@ -27,6 +27,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +39,7 @@ public class LauncherActivity extends Activity {
     private static final String KEY_DEV = "launch_dev";
     private static final String KEY_EXTRA_ARGS = "launch_extra_args";
     private static final int REQ_PICK_FOLDER = 9999;
+    private static final int REQ_EXPORT_LOG = 9998;
 
     private TextView mPermissionStatus;
     private TextView mFolderStatus;
@@ -131,8 +133,12 @@ public class LauncherActivity extends Activity {
         Button copyLogsBtn = new Button(this);
         copyLogsBtn.setText("Copy Logs");
         copyLogsBtn.setOnClickListener(v -> copyLogs());
+        Button exportLogsBtn = new Button(this);
+        exportLogsBtn.setText("Export .txt");
+        exportLogsBtn.setOnClickListener(v -> exportLogs());
         logBtnRow.addView(refreshLogsBtn);
         logBtnRow.addView(copyLogsBtn);
+        logBtnRow.addView(exportLogsBtn);
         root.addView(logBtnRow);
 
         mLogScroll = new ScrollView(this);
@@ -239,6 +245,15 @@ public class LauncherActivity extends Activity {
                 Toast.makeText(this, "Could not resolve folder path from URI", Toast.LENGTH_LONG).show();
             }
             refreshStatus();
+        } else if (requestCode == REQ_EXPORT_LOG && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            try (OutputStream os = getContentResolver().openOutputStream(data.getData())) {
+                if (os != null) {
+                    os.write(mLogOutput.getText().toString().getBytes(StandardCharsets.UTF_8));
+                    Toast.makeText(this, "Exported logs to .txt", Toast.LENGTH_SHORT).show();
+                }
+            } catch (Exception e) {
+                Toast.makeText(this, "Failed to export logs: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
         }
     }
 
@@ -363,6 +378,18 @@ public class LauncherActivity extends Activity {
         if (cm != null) {
             cm.setPrimaryClip(ClipData.newPlainText("Poseidon Logs", mLogOutput.getText()));
             Toast.makeText(this, "Logs copied to clipboard", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void exportLogs() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("text/plain");
+            intent.putExtra(Intent.EXTRA_TITLE, "poseidon_logs.txt");
+            startActivityForResult(intent, REQ_EXPORT_LOG);
+        } catch (Exception e) {
+            Toast.makeText(this, "Unable to open file saver: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 }
