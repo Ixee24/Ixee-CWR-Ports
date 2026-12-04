@@ -56,6 +56,14 @@ jobs:
           key: android-arm64-${{ github.sha }}
           restore-keys: android-arm64-
 
+      - name: Restore persistent debug keystore
+        if: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 != '' }}
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p "$HOME/.android"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+
       - name: Build APK (Debug)
         working-directory: android
         run: gradle assembleDebug
