@@ -78,9 +78,14 @@ void FontSystem::Initialize()
     if (!missing.empty())
     {
         for (const auto& path : missing)
-            LOG_ERROR(Graphics, "FontSystem: required font missing: {}", path);
+            LOG_WARN(Graphics, "FontSystem: FreeType font missing: {}", path);
+#ifdef __ANDROID__
+        LOG_WARN(Graphics, "FontSystem: {} FreeType font(s) absent; falling back to bitmap .fxy fonts", missing.size());
+        return;
+#else
         LOG_ERROR(Graphics, "FontSystem::Initialize aborting — {} font(s) absent", missing.size());
         std::abort();
+#endif
     }
 
     _initialized = true;
