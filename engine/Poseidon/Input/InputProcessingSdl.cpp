@@ -253,6 +253,11 @@ void SDLInput_BufferMouseWheel(float dy)
     GInput.mouse.BufferWheel(dy);
 }
 
+void SDLInput_SetSyntheticLeftStick(float x, float y)
+{
+    InputSubsystem::Instance().SetSyntheticLeftStick(x, y);
+}
+
 void SDLInput_SetAbsoluteCursor(float x, float y)
 {
     float cx = (x * 2.0f) - 1.0f;

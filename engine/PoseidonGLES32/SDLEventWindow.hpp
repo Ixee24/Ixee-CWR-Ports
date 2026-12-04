@@ -21,6 +21,7 @@ extern void SetSkipKeys(bool skip);
 #include <Poseidon/Input/AndroidTouch.hpp>
 extern void SDLInput_SetAbsoluteCursor(float x, float y);
 extern void SDLInput_BufferMouseWheel(float dy);
+extern void SDLInput_SetSyntheticLeftStick(float x, float y);
 #endif
 
 // SDL event-pump helper used by EngineGLES32.
@@ -47,7 +48,9 @@ class SDLEventWindow
         bool isMove = false;
         bool isAction = false;
         float actionScrollAccum = 0.0f;
-        
+        uint64_t pressTimeMs = 0;
+        bool holdTriggered = false;
+
         bool moveW = false, moveA = false, moveS = false, moveD = false;
     };
     TouchState _touches[10];
@@ -76,7 +79,13 @@ class SDLEventWindow
         if (t->moveA) { SDLInput_BufferKeyEvent(SDL_SCANCODE_A, false, Poseidon::Foundation::GlobalTickCount()); t->moveA = false; }
         if (t->moveS) { SDLInput_BufferKeyEvent(SDL_SCANCODE_S, false, Poseidon::Foundation::GlobalTickCount()); t->moveS = false; }
         if (t->moveD) { SDLInput_BufferKeyEvent(SDL_SCANCODE_D, false, Poseidon::Foundation::GlobalTickCount()); t->moveD = false; }
-        t->isMove = t->isLook = t->isMoving = false;
+#ifdef __ANDROID__
+        if (t->isMove)
+            SDLInput_SetSyntheticLeftStick(0.0f, 0.0f);
+#endif
+        t->isMove = t->isLook = t->isMoving = t->isAction = t->holdTriggered = false;
+        t->pressTimeMs = 0;
+        t->buttonId = -1;
     }
 
   public:
@@ -368,6 +377,10 @@ class SDLEventWindow
                             g_mobileRenderState[closestBtn].toggled = !g_mobileRenderState[closestBtn].toggled;
                             SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[closestBtn].data, g_mobileRenderState[closestBtn].toggled, Poseidon::Foundation::GlobalTickCount());
                         }
+                        else if (type == VB_TAPHOLD) {
+                            t->pressTimeMs = SDL_GetTicks();
+                            t->holdTriggered = false;
+                        }
                         else if (type == VB_ACTION) { t->isAction = true; }
                     } else if (!inGameplay) {
                         // Menus: Map absolute position
@@ -406,6 +419,15 @@ class SDLEventWindow
                         else if (type == VB_ADS_LOOK) SDLInput_BufferMouseButton(1, false);
                         else if (type == VB_ZOOM_LOOK) SDLInput_BufferKeyEvent(SDL_SCANCODE_KP_PLUS, false, Poseidon::Foundation::GlobalTickCount());
                         else if (type == VB_KEY) SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[t->buttonId].data, false, Poseidon::Foundation::GlobalTickCount());
+                        else if (type == VB_TAPHOLD) {
+                            if (t->holdTriggered) {
+                                SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[t->buttonId].data2, false, Poseidon::Foundation::GlobalTickCount());
+                            } else {
+                                auto ts = Poseidon::Foundation::GlobalTickCount();
+                                SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[t->buttonId].data, true, ts);
+                                SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[t->buttonId].data, false, ts);
+                            }
+                        }
                         else if (type == VB_ACTION && !t->isMoving) {
                             SDLInput_BufferKeyEvent(SDL_SCANCODE_RETURN, true, Poseidon::Foundation::GlobalTickCount());
                             SDLInput_BufferKeyEvent(SDL_SCANCODE_RETURN, false, Poseidon::Foundation::GlobalTickCount());
@@ -462,16 +484,19 @@ class SDLEventWindow
                         } else if (t->isMove && t->isMoving) {
                             float localY = distY;
                             float localX = distX;
+                            float stickRadius = 0.125f;
 #ifdef __ANDROID__
                             if (t->buttonId != -1) {
                                 localY = event.tfinger.y - g_mobileButtons[t->buttonId].y;
-                                localX = event.tfinger.x - g_mobileButtons[t->buttonId].x;
+                                localX = (event.tfinger.x - g_mobileButtons[t->buttonId].x) * (_width > 0 && _height > 0 ? _width / (float)_height : 1.0f);
+                                stickRadius = g_mobileButtons[t->buttonId].r > 0.01f ? g_mobileButtons[t->buttonId].r : 0.125f;
                             }
+                            SDLInput_SetSyntheticLeftStick(localX / stickRadius, localY / stickRadius);
 #endif
-                            bool wantW = localY < -0.05f;
-                            bool wantS = localY > 0.05f;
-                            bool wantA = localX < -0.05f;
-                            bool wantD = localX > 0.05f;
+                            bool wantW = localY < -0.04f;
+                            bool wantS = localY > 0.04f;
+                            bool wantA = localX < -0.04f;
+                            bool wantD = localX > 0.04f;
                             
                             if (wantW != t->moveW) { SDLInput_BufferKeyEvent(SDL_SCANCODE_W, wantW, Poseidon::Foundation::GlobalTickCount()); t->moveW = wantW; }
                             if (wantA != t->moveA) { SDLInput_BufferKeyEvent(SDL_SCANCODE_A, wantA, Poseidon::Foundation::GlobalTickCount()); t->moveA = wantA; }
@@ -487,6 +512,20 @@ class SDLEventWindow
                 }
             }
         }
+#ifdef __ANDROID__
+        const uint64_t nowMs = SDL_GetTicks();
+        for (int i = 0; i < 10; ++i) {
+            TouchState& t = _touches[i];
+            if (t.id != -1 && t.buttonId != -1 && !t.holdTriggered &&
+                g_mobileButtons[t.buttonId].type == VB_TAPHOLD &&
+                nowMs - t.pressTimeMs >= 350)
+            {
+                t.holdTriggered = true;
+                SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[t.buttonId].data2, true,
+                                        Poseidon::Foundation::GlobalTickCount());
+            }
+        }
+#endif
     }
 
     bool IsOpen() const { return _open; }
