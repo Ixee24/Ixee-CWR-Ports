@@ -328,6 +328,9 @@ class SDLEventWindow
                 SDLInput_GamepadRemoved(event.gdevice.which);
             else if (event.type == SDL_EVENT_FINGER_DOWN)
             {
+#ifdef __ANDROID__
+                g_mobileTouchControlsVisible = true;
+#endif
                 TouchState* t = AllocTouch(event.tfinger.fingerID);
                 if (t) {
                     t->startX = event.tfinger.x;

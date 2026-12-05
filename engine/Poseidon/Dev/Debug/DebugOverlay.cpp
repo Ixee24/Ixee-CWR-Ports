@@ -1767,6 +1767,9 @@ namespace DebugOverlay {
 
 #ifdef __ANDROID__
 static void DrawMobileControls() {
+    if (!::g_mobileTouchControlsVisible)
+        return;
+
     bool inGameplay = GApp && GApp->IsInGameplay();
 
     ImDrawList* draw = ImGui::GetBackgroundDrawList();

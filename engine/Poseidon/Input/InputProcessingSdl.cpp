@@ -66,6 +66,7 @@ VirtualButtonDef g_mobileButtons[] = {
 extern const int g_numMobileButtons = sizeof(g_mobileButtons) / sizeof(g_mobileButtons[0]);
 
 VirtualTouchRenderState g_mobileRenderState[32];
+bool g_mobileTouchControlsVisible = true;
 #endif
 
 // UI key event dispatch — routes SDL key events to World::DoKeyDown/DoKeyUp
@@ -340,7 +341,13 @@ static SDL_Gamepad* sGamepad = nullptr;
 void SDLInput_GamepadAdded(SDL_JoystickID which)
 {
     if (!sGamepad)
+    {
         sGamepad = SDL_OpenGamepad(which);
+#ifdef __ANDROID__
+        if (sGamepad)
+            g_mobileTouchControlsVisible = false;
+#endif
+    }
 }
 
 void SDLInput_GamepadRemoved(SDL_JoystickID which)
@@ -349,6 +356,9 @@ void SDLInput_GamepadRemoved(SDL_JoystickID which)
         return;
     SDL_CloseGamepad(sGamepad);
     sGamepad = nullptr;
+#ifdef __ANDROID__
+    g_mobileTouchControlsVisible = true;
+#endif
     for (int i = 0; i < N_JOYSTICK_BUTTONS; i++)
     {
         GInput.gamepad.stickButtons[i] = 0;
@@ -536,7 +546,13 @@ void ProcessJoystick_SDL()
             int count = 0;
             SDL_JoystickID* ids = SDL_GetGamepads(&count);
             if (ids && count > 0)
+            {
                 sGamepad = SDL_OpenGamepad(ids[0]);
+#ifdef __ANDROID__
+                if (sGamepad)
+                    g_mobileTouchControlsVisible = false;
+#endif
+            }
             SDL_free(ids);
         }
     }
@@ -672,6 +688,20 @@ void ProcessJoystick_SDL()
         GInput.gamepad.stickPovToDo[i] = GInput.gamepad.stickPov[i] && !GInput.gamepad.stickPovOld[i];
         GInput.gamepad.stickPovOld[i] = GInput.gamepad.stickPov[i];
     }
+
+#ifdef __ANDROID__
+    // Re-hide touch controls when real controller input resumes after a touchscreen tap.
+    if (sGamepad && g_mobileTouchControlsVisible && !hasSyntheticLeftStick)
+    {
+        bool anyButton = (pov8 >= 0);
+        for (int i = 0; !anyButton && i < N_JOYSTICK_BUTTONS; i++)
+            anyButton = GInput.gamepad.stickButtons[i] > 0.0f;
+        const bool anyAxis =
+            fabsf(lx) > 0.01f || fabsf(ly) > 0.01f || fabsf(rx) > 0.01f || fabsf(ry) > 0.01f;
+        if (anyButton || anyAxis)
+            g_mobileTouchControlsVisible = false;
+    }
+#endif
 
     // ---- jAxisLast hysteresis (same thresholds as DI version: 20/80 in -100..100) ----
     const int jTHold = 20;

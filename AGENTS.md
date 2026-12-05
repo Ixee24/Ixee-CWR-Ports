@@ -34,7 +34,8 @@ Project guide for AI agents and contributors working on **Ixee-CWR-Ports** (`por
 ## 4. Current Plans & Priorities
 
 1. **GLES32 performance profiling (active):** Use `--dev` (`PERF:` frame breakdown exported via Launcher `Export .txt`) on target Android devices (e.g., Snapdragon 8s Gen 4) to isolate CPU vs GPU/driver bottlenecks in map/gameplay rendering.
-2. **Vulkan (`PoseidonVK`) investigation (planned):** Evaluate completing/restoring a Vulkan backend after GLES32 profiling clarifies how much overhead is GLES driver vs engine-side.
+2. **Controller & touch UX (active):** Auto-hide touch controls when a controller is active (re-showing on touch), plus planned radial menus for utilities/action menu to make gameplay controller-friendly and declutter the touchscreen HUD.
+3. **Vulkan (`PoseidonVK`) investigation (planned):** Evaluate completing/restoring a Vulkan backend after GLES32 profiling clarifies how much overhead is GLES driver vs engine-side.
 
 ## 5. Key Architecture & File Map
 

@@ -37,5 +37,6 @@ struct VirtualTouchRenderState
 extern VirtualButtonDef g_mobileButtons[];
 extern const int g_numMobileButtons;
 extern VirtualTouchRenderState g_mobileRenderState[32];
+extern bool g_mobileTouchControlsVisible;
 
 #endif // __ANDROID__
