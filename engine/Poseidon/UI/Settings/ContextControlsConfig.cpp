@@ -23,6 +23,7 @@ constexpr int kGamepadButtonLT = 6;
 constexpr int kGamepadButtonRT = 7;
 constexpr int kGamepadButtonBack = 8;
 constexpr int kGamepadButtonStart = 9;
+constexpr int kGamepadButtonLeftStick = 10;
 constexpr int kGamepadButtonRightStick = 11;
 
 constexpr int kGamepadPovUp = 0;
