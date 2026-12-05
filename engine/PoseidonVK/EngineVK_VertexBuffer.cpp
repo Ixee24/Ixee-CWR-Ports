@@ -23,6 +23,26 @@ VertexBufferVK::~VertexBufferVK()
         vmaDestroyBuffer(_allocator, _vbo, _vboAllocation);
 }
 
+static void WriteShapeVertices(const Shape& src, void* dst)
+{
+    SVertex* sData = static_cast<SVertex*>(dst);
+    const UVPair* uv = &src.UV(0);
+    const Vector3* pos = &src.Pos(0);
+    const Vector3* norm = &src.Norm(0);
+
+    for (int i = src.NVertex(); --i >= 0;)
+    {
+        sData->pos = Vector3P(pos->X(), pos->Y(), pos->Z());
+        // normals are negated in engine convention
+        sData->norm = Vector3P(-norm->X(), -norm->Y(), -norm->Z());
+        pos++;
+        norm++;
+        sData->t0 = *uv;
+        uv++;
+        sData++;
+    }
+}
+
 void VertexBufferVK::CopyVertices(const Shape& src)
 {
     if (_vertexCount <= 0)
@@ -35,24 +55,9 @@ void VertexBufferVK::CopyVertices(const Shape& src)
         return;
     }
 
-    SVertex* sData = static_cast<SVertex*>(mapped);
-    const UVPair* uv = &src.UV(0);
-    const Vector3* pos = &src.Pos(0);
-    const Vector3* norm = &src.Norm(0);
-    
-    for (int i = src.NVertex(); --i >= 0;)
-    {
-        sData->pos = Vector3P(pos->X(), pos->Y(), pos->Z());
-        // normals are negated in engine convention
-        sData->norm = Vector3P(-norm->X(), -norm->Y(), -norm->Z());
-        pos++;
-        norm++;
-        sData->t0 = *uv;
-        uv++;
-        sData++;
-    }
-
+    WriteShapeVertices(src, mapped);
     vmaUnmapMemory(_allocator, _vboAllocation);
+    vmaFlushAllocation(_allocator, _vboAllocation, 0, static_cast<VkDeviceSize>(_vertexCount) * sizeof(SVertex));
 }
 
 bool VertexBufferVK::Init(const Shape& src, VBType type)
@@ -84,6 +89,8 @@ bool VertexBufferVK::Init(const Shape& src, VBType type)
     }
 
     CopyVertices(src);
+    _activeVbo = _vbo;
+    _activeVboOffset = 0;
 
     int indices = 0;
     for (Offset o = src.BeginFaces(); o < src.EndFaces(); src.NextFace(o))
@@ -160,9 +167,50 @@ void VertexBufferVK::Update(const Shape& src, bool dynamic)
 {
     if (_dynamic || dynamic || bufferDirty)
     {
+        const int nVerts = src.NVertex();
+        if (_engine && nVerts > 0 && nVerts <= _vertexCount)
+        {
+            VkBuffer dynBuf = VK_NULL_HANDLE;
+            VkDeviceSize dynOffset = 0;
+            void* dynMapped = nullptr;
+            if (_engine->AllocateDynamicMeshVertices(nVerts, dynBuf, dynOffset, dynMapped))
+            {
+                WriteShapeVertices(src, dynMapped);
+                _engine->FlushDynamicMeshVertices(dynOffset, static_cast<VkDeviceSize>(nVerts) * sizeof(SVertex));
+                _activeVbo = dynBuf;
+                _activeVboOffset = dynOffset;
+                bufferDirty = false;
+                return;
+            }
+        }
         CopyVertices(src);
+        _activeVbo = _vbo;
+        _activeVboOffset = 0;
         bufferDirty = false;
     }
+}
+
+bool EngineVK::AllocateDynamicMeshVertices(int vertexCount, VkBuffer& outBuffer, VkDeviceSize& outOffset, void*& outMapped)
+{
+    if (vertexCount <= 0 || !_dynMeshVbo[_currentFrame] || !_dynMeshVboMapped[_currentFrame])
+        return false;
+
+    const VkDeviceSize alignedOffset = (_dynMeshVboOffset + 15) & ~static_cast<VkDeviceSize>(15);
+    const VkDeviceSize bytes = static_cast<VkDeviceSize>(vertexCount) * sizeof(SVertex);
+    if (alignedOffset + bytes > DynamicMeshVboSize)
+        return false;
+
+    outBuffer = _dynMeshVbo[_currentFrame];
+    outOffset = alignedOffset;
+    outMapped = static_cast<char*>(_dynMeshVboMapped[_currentFrame]) + alignedOffset;
+    _dynMeshVboOffset = alignedOffset + bytes;
+    return true;
+}
+
+void EngineVK::FlushDynamicMeshVertices(VkDeviceSize offset, VkDeviceSize size)
+{
+    if (_dynMeshVboAlloc[_currentFrame] && size > 0)
+        vmaFlushAllocation(_vmaAllocator, _dynMeshVboAlloc[_currentFrame], offset, size);
 }
 
 VertexBuffer* EngineVK::CreateVertexBuffer(const Shape& src, VBType type)

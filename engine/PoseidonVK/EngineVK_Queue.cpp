@@ -163,7 +163,7 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
         key.vertexFormat = 0;
         
         Poseidon::render::BuildContext ctx;
-        ctx.isIn3DPass = IsIn3DPass();
+        ctx.isIn3DPass = false;
         ctx.isMultitexturing = IsMultitexturing();
         ctx.shadowAlphaRef = static_cast<std::uint8_t>((_shadowFactor * 7) >> 4);
         ctx.passKindHint = GetPassKindHint();
@@ -499,10 +499,7 @@ void EngineVK::ApplyTexGen(render::TexGenMode mode)
 void EngineVK::ApplyDescriptorPSState(const render::RenderPassDescriptor& d, PipelineVertexInput vertexInput)
 {
     const bool alphaTest = (d.alpha == render::AlphaMode::Test || d.alpha == render::AlphaMode::TestAndBlend);
-    const bool meshVertexInput = vertexInput == PipelineVertexInput::Mesh ||
-                                 (vertexInput == PipelineVertexInput::ActivePass && IsIn3DPass());
-    const bool a2c = alphaTest && d.alpha == render::AlphaMode::Test && d.blend == render::BlendMode::Opaque &&
-                     meshVertexInput;
+    const bool a2c = false; // Swapchain/framebuffer currently uses VK_SAMPLE_COUNT_1_BIT.
 
     _psConstants.alphaRef[0] = static_cast<float>(d.alphaRef) / 255.0f;
     _psConstants.alphaRef[1] = alphaTest ? 1.0f : 0.0f;

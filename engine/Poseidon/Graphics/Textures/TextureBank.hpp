@@ -91,6 +91,7 @@ class Texture : public RemoveLLinks
 #endif
 
     virtual void SetMultitexturing(int type) {}
+    virtual bool IsGpuResident() const { return true; }
 
     ~Texture() override;
 

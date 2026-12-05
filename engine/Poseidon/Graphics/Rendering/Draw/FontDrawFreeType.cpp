@@ -44,10 +44,7 @@ void ClearFreeTypeAtlasTextures()
 // next bind samples zero alpha (= invisible text).
 static bool IsTextureGpuValid(Texture* tex)
 {
-    if (!tex)
-        return false;
-    auto* gl = static_cast<class TextureGL33*>(tex);
-    return gl->GetHandle() != 0;
+    return tex && tex->IsGpuResident();
 }
 
 static void SyncAtlasTextures(Engine* engine, Poseidon::ui::FontRenderer* fr)

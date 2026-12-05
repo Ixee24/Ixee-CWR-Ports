@@ -730,6 +730,20 @@ void EngineVK::InitVulkan()
             return;
         }
         _iboMapped[i] = iboAllocInfo.pMappedData;
+
+        VkBufferCreateInfo dynInfo{};
+        dynInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+        dynInfo.size = DynamicMeshVboSize;
+        dynInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+        dynInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+        VmaAllocationInfo dynAllocInfo{};
+        if (vmaCreateBuffer(_vmaAllocator, &dynInfo, &allocInfo, &_dynMeshVbo[i], &_dynMeshVboAlloc[i], &dynAllocInfo) != VK_SUCCESS)
+        {
+            LOG_ERROR(Graphics, "PoseidonVK: Failed to create dynamic mesh VBO for frame {}", i);
+            return;
+        }
+        _dynMeshVboMapped[i] = dynAllocInfo.pMappedData;
     }
 
     VkImageCreateInfo whiteInfo{};
@@ -939,6 +953,11 @@ void EngineVK::ShutdownVulkan()
         {
             vmaDestroyBuffer(_vmaAllocator, _vbo[i], _vboAllocation[i]);
             _vbo[i] = VK_NULL_HANDLE;
+        }
+        if (_dynMeshVbo[i])
+        {
+            vmaDestroyBuffer(_vmaAllocator, _dynMeshVbo[i], _dynMeshVboAlloc[i]);
+            _dynMeshVbo[i] = VK_NULL_HANDLE;
         }
     }
 

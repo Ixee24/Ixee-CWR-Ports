@@ -121,6 +121,7 @@ void EngineVK::InitDraw(bool clear, PackedColor color)
     }
     _imagesInFlight[_currentImageIndex] = _inFlightFences[_currentFrame];
     vkResetFences(_device, 1, &_inFlightFences[_currentFrame]);
+    _dynMeshVboOffset = 0;
 
     VkCommandBuffer cb = _commandBuffers[_currentFrame];
     vkResetCommandBuffer(cb, 0);

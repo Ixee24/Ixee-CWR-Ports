@@ -125,6 +125,7 @@ class TextureGL33 : public Texture
         unsigned int handle = GetBigHandle();
         return handle ? handle : GetSmallHandle();
     }
+    bool IsGpuResident() const override { return GetHandle() != 0; }
 
     const SurfaceInfoGL33& GetSurface() const { return _surface.GetTexture() ? _surface : _smallSurface; }
 

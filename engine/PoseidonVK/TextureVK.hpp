@@ -127,6 +127,7 @@ class TextureVK : public Texture
         VkImageView handle = GetBigHandle();
         return handle != VK_NULL_HANDLE ? handle : GetSmallHandle();
     }
+    bool IsGpuResident() const override { return GetHandle() != VK_NULL_HANDLE; }
     const SurfaceInfoVK& GetSurface() const { return _surface.GetImage() != VK_NULL_HANDLE ? _surface : _smallSurface; }
 
   private:

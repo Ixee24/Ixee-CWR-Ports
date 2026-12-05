@@ -317,6 +317,15 @@ protected:
     VmaAllocation _iboAllocation[MAX_FRAMES_IN_FLIGHT] = {VK_NULL_HANDLE, VK_NULL_HANDLE};
     void* _iboMapped[MAX_FRAMES_IN_FLIGHT] = {nullptr, nullptr};
 
+    static constexpr VkDeviceSize DynamicMeshVboSize = 8 * 1024 * 1024;
+    VkBuffer _dynMeshVbo[MAX_FRAMES_IN_FLIGHT] = {VK_NULL_HANDLE, VK_NULL_HANDLE};
+    VmaAllocation _dynMeshVboAlloc[MAX_FRAMES_IN_FLIGHT] = {VK_NULL_HANDLE, VK_NULL_HANDLE};
+    void* _dynMeshVboMapped[MAX_FRAMES_IN_FLIGHT] = {nullptr, nullptr};
+    VkDeviceSize _dynMeshVboOffset = 0;
+
+    bool AllocateDynamicMeshVertices(int vertexCount, VkBuffer& outBuffer, VkDeviceSize& outOffset, void*& outMapped);
+    void FlushDynamicMeshVertices(VkDeviceSize offset, VkDeviceSize size);
+
     // Active Pass/Render State
     PassId _activePassId = PassId::ScreenSpace;
     FrameState _frameState = {};

@@ -207,8 +207,10 @@ VkPipeline EngineVK::GetOrCreatePipeline(const PipelineKey& key)
     multisampling.sampleShadingEnable = VK_FALSE;
     multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
     
-    // alpha to coverage
-    if (d.alpha == render::AlphaMode::Test && d.blend == render::BlendMode::Opaque && meshVertexInput)
+    // alpha to coverage requires MSAA samples > 1; on 1-sample framebuffers it
+    // produces quantized/implementation-defined alpha on mobile GPUs.
+    if (multisampling.rasterizationSamples > VK_SAMPLE_COUNT_1_BIT &&
+        d.alpha == render::AlphaMode::Test && d.blend == render::BlendMode::Opaque && meshVertexInput)
     {
         multisampling.alphaToCoverageEnable = VK_TRUE;
     }

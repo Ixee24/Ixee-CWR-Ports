@@ -123,6 +123,7 @@ class TextureGLES32 : public Texture
         unsigned int handle = GetBigHandle();
         return handle ? handle : GetSmallHandle();
     }
+    bool IsGpuResident() const override { return GetHandle() != 0; }
 
     const SurfaceInfoGLES32& GetSurface() const { return _surface.GetTexture() ? _surface : _smallSurface; }
 
