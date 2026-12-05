@@ -1494,6 +1494,7 @@ void GameApplication::RegisterGraphicsBackends()
     RegisterDummyGraphicsBackend();
 #ifdef __ANDROID__
     RegisterGLES32GraphicsBackend();
+    RegisterVulkanGraphicsBackend();
 #else
     RegisterGL33GraphicsBackend();
 #endif

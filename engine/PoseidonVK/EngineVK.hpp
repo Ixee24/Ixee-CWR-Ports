@@ -13,7 +13,11 @@
 #include <Poseidon/Graphics/Core/TLVertex.hpp>
 #include <Poseidon/Graphics/Rendering/RenderPassDescriptor.hpp>
 #include <Poseidon/Graphics/Shared/WindowMode.hpp>
+#ifdef __ANDROID__
+#include <PoseidonGLES32/SDLEventWindow.hpp>
+#else
 #include <PoseidonGL33/SDLEventWindow.hpp>
+#endif
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #include <vulkan/vulkan.h>

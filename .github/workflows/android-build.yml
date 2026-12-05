@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ "port/android-arm64" ]
+    branches: [ "port/android-arm64", "port/poseidonvk" ]
   pull_request:
     branches: [ "port/android-arm64" ]
   workflow_dispatch:
