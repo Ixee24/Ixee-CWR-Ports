@@ -37,7 +37,7 @@ public class LauncherActivity extends Activity {
     private static final String KEY_ASSET_PATH = "saved_asset_path";
     private static final String KEY_NOSPLASH = "launch_nosplash";
     private static final String KEY_DEV = "launch_dev";
-    private static final String KEY_USE_GLES = "launch_use_gles";
+    private static final String KEY_USE_VULKAN = "launch_use_vulkan";
     private static final String KEY_EXTRA_ARGS = "launch_extra_args";
     private static final int REQ_PICK_FOLDER = 9999;
     private static final int REQ_EXPORT_LOG = 9998;
@@ -46,7 +46,7 @@ public class LauncherActivity extends Activity {
     private TextView mFolderStatus;
     private CheckBox mNoSplashCheck;
     private CheckBox mDevCheck;
-    private CheckBox mUseGlesCheck;
+    private CheckBox mUseVulkanCheck;
     private EditText mExtraArgsInput;
     private TextView mLogOutput;
     private ScrollView mLogScroll;
@@ -105,11 +105,11 @@ public class LauncherActivity extends Activity {
         mDevCheck.setChecked(prefs.getBoolean(KEY_DEV, false));
         root.addView(mDevCheck);
 
-        mUseGlesCheck = new CheckBox(this);
-        mUseGlesCheck.setText("Use OpenGL ES 3.2 instead of Vulkan (--render gles32)");
-        mUseGlesCheck.setTextColor(Color.LTGRAY);
-        mUseGlesCheck.setChecked(prefs.getBoolean(KEY_USE_GLES, false));
-        root.addView(mUseGlesCheck);
+        mUseVulkanCheck = new CheckBox(this);
+        mUseVulkanCheck.setText("Use experimental Vulkan renderer (unstable, --render vulkan)");
+        mUseVulkanCheck.setTextColor(Color.parseColor("#FFB74D"));
+        mUseVulkanCheck.setChecked(prefs.getBoolean(KEY_USE_VULKAN, false));
+        root.addView(mUseVulkanCheck);
 
         mExtraArgsInput = new EditText(this);
         mExtraArgsInput.setHint("Extra args (e.g. -mod=@MyMod)");
@@ -287,7 +287,7 @@ public class LauncherActivity extends Activity {
                 .edit()
                 .putBoolean(KEY_NOSPLASH, mNoSplashCheck.isChecked())
                 .putBoolean(KEY_DEV, mDevCheck.isChecked())
-                .putBoolean(KEY_USE_GLES, mUseGlesCheck.isChecked())
+                .putBoolean(KEY_USE_VULKAN, mUseVulkanCheck.isChecked())
                 .putString(KEY_EXTRA_ARGS, mExtraArgsInput.getText().toString().trim())
                 .apply();
     }
@@ -312,7 +312,7 @@ public class LauncherActivity extends Activity {
             args.add("--dev");
         }
         args.add("--render");
-        args.add(mUseGlesCheck.isChecked() ? "gles32" : "vulkan");
+        args.add(mUseVulkanCheck.isChecked() ? "vulkan" : "gles32");
         String extra = mExtraArgsInput.getText().toString().trim();
         if (!extra.isEmpty()) {
             for (String tok : extra.split("\\s+")) {
