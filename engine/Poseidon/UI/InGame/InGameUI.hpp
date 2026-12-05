@@ -71,6 +71,7 @@ public:
 
 	// in-game action menu entry labels, one per line (empty when no menu). For tri tests.
 	virtual RString GetActionMenuTexts() const { return RString(); }
+	virtual bool ExecuteActionMenuItem(int index) { return false; }
 
 	// in-game command menu visible labels, one per line (empty when closed). For tri tests.
 	virtual RString GetCommandMenuTexts() const { return RString(); }

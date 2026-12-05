@@ -1850,6 +1850,81 @@ static void DrawMobileControls() {
         }
     }
 }
+
+static void DrawRadialMenu() {
+    const int numSlices = ::g_radialMenuState.numSlices > 0 ? ::g_radialMenuState.numSlices : ::g_numRadialSlices;
+    if (!::g_radialMenuState.open || numSlices <= 0)
+        return;
+    if (!GApp || !GApp->IsInGameplay()) {
+        ::g_radialMenuState.open = false;
+        ::g_radialMenuState.selectedSlice = -1;
+        return;
+    }
+
+    ImDrawList* draw = ImGui::GetForegroundDrawList();
+    ImGuiIO& io = ImGui::GetIO();
+    ImFont* font = ImGui::GetFont();
+    const float w = io.DisplaySize.x;
+    const float h = io.DisplaySize.y;
+    const ImVec2 center(w * 0.5f, h * 0.5f);
+    const float outerR = h * 0.42f;
+    const float innerR = outerR * 0.18f;
+
+    constexpr float kTwoPi = 6.28318530718f;
+    constexpr float kHalfPi = 1.57079632679f;
+    constexpr int kArcSteps = 10;
+    const float sliceAngle = kTwoPi / static_cast<float>(numSlices);
+
+    for (int i = 0; i < numSlices; ++i) {
+        const float a0 = -kHalfPi - sliceAngle * 0.5f + static_cast<float>(i) * sliceAngle;
+        const float a1 = a0 + sliceAngle;
+        const bool selected = (i == ::g_radialMenuState.selectedSlice);
+
+        ImVec2 poly[kArcSteps + 2];
+        poly[0] = center;
+        for (int s = 0; s <= kArcSteps; ++s) {
+            const float a = a0 + (a1 - a0) * (static_cast<float>(s) / static_cast<float>(kArcSteps));
+            poly[s + 1] = ImVec2(center.x + std::cos(a) * outerR, center.y + std::sin(a) * outerR);
+        }
+
+        const ImU32 fillCol = selected ? IM_COL32(215, 175, 45, 185) : IM_COL32(25, 30, 36, 165);
+        draw->AddConvexPolyFilled(poly, kArcSteps + 2, fillCol);
+    }
+
+    // Spoke dividers & outer border matching the radial wheel design
+    for (int i = 0; i < numSlices; ++i) {
+        const float a0 = -kHalfPi - sliceAngle * 0.5f + static_cast<float>(i) * sliceAngle;
+        const ImVec2 pIn(center.x + std::cos(a0) * innerR, center.y + std::sin(a0) * innerR);
+        const ImVec2 pOut(center.x + std::cos(a0) * outerR, center.y + std::sin(a0) * outerR);
+        draw->AddLine(pIn, pOut, IM_COL32(235, 240, 245, 200), 2.0f);
+    }
+    draw->AddCircle(center, outerR, IM_COL32(240, 245, 250, 220), 48, 3.0f);
+    draw->AddCircleFilled(center, innerR, IM_COL32(20, 24, 28, 210), 24);
+    draw->AddCircle(center, innerR, IM_COL32(235, 240, 245, 180), 24, 1.8f);
+
+    const float labelFontSize = std::clamp(outerR * 0.13f, 14.0f, ImGui::GetFontSize() * 1.6f);
+    for (int i = 0; i < numSlices; ++i) {
+        const float mid = -kHalfPi + static_cast<float>(i) * sliceAngle;
+        const float lx = center.x + std::cos(mid) * (outerR * 0.64f);
+        const float ly = center.y + std::sin(mid) * (outerR * 0.64f);
+        const char* label = ::g_radialMenuState.isActionMenu ? ::g_radialMenuState.actionLabels[i] : ::g_radialSlices[i].label;
+        const ImVec2 sz = font->CalcTextSizeA(labelFontSize, FLT_MAX, 0.0f, label);
+        const ImVec2 pos(lx - sz.x * 0.5f, ly - sz.y * 0.5f);
+        const bool selected = (i == ::g_radialMenuState.selectedSlice);
+        draw->AddText(font, labelFontSize, ImVec2(pos.x + 1.0f, pos.y + 1.0f), IM_COL32(0, 0, 0, 210), label);
+        draw->AddText(font, labelFontSize, pos,
+                      selected ? IM_COL32(255, 255, 255, 255) : IM_COL32(235, 240, 245, 230), label);
+    }
+
+    // Center "Cancel" hint
+    const char* cancelLabel = (::g_radialMenuState.selectedSlice < 0) ? "Cancel" : "";
+    if (cancelLabel[0] != '\0') {
+        const float cSize = std::clamp(innerR * 0.42f, 11.0f, ImGui::GetFontSize() * 1.1f);
+        const ImVec2 sz = font->CalcTextSizeA(cSize, FLT_MAX, 0.0f, cancelLabel);
+        draw->AddText(font, cSize, ImVec2(center.x - sz.x * 0.5f, center.y - sz.y * 0.5f),
+                      IM_COL32(235, 240, 245, 200), cancelLabel);
+    }
+}
 #endif
 
 void NewFrame()
@@ -1869,6 +1944,7 @@ void NewFrame()
     
 #ifdef __ANDROID__
     DrawMobileControls();
+    DrawRadialMenu();
 #endif
 
     if (s_visible)

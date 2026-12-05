@@ -230,6 +230,18 @@ RString InGameUI::GetActionMenuTexts() const
     return result;
 }
 
+bool InGameUI::ExecuteActionMenuItem(int index)
+{
+    AIUnit* unit = GWorld->FocusOn();
+    if (!unit || !unit->GetVehicle() || index < 0 || index >= _actions.Size())
+        return false;
+    const UIAction& action = _actions.Get(index);
+    if (action.hideOnUse)
+        _actions.Hide();
+    unit->GetVehicle()->StartActionProcessing(action, unit);
+    return true;
+}
+
 RString InGameUI::GetCommandMenuTexts() const
 {
     if (_menuType == MTNone || !_menuCurrent)

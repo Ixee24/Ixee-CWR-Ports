@@ -1007,19 +1007,15 @@ bool ControlsContainer::OnKeyDown(unsigned nChar, unsigned nRepCnt, unsigned nFl
             case SDLK_LEFT:
             case SDLK_UP:
             case SDLK_PAGEUP:
-                if (!_indexFocused.IsNull() && GetFocused()->CanBeDefault())
-                {
-                    PrevDefaultCtrl();
-                }
+                // Allow D-pad/arrow navigation to move focus to buttons even when
+                // nothing is focused yet or a non-button control (e.g. listbox) didn't consume Left/Right.
+                PrevDefaultCtrl();
                 ok = true;
                 break;
             case SDLK_RIGHT:
             case SDLK_DOWN:
             case SDLK_PAGEDOWN:
-                if (!_indexFocused.IsNull() && GetFocused()->CanBeDefault())
-                {
-                    NextDefaultCtrl();
-                }
+                NextDefaultCtrl();
                 ok = true;
                 break;
             case SDLK_ESCAPE:

@@ -385,6 +385,15 @@ class SDLEventWindow
                             t->holdTriggered = false;
                         }
                         else if (type == VB_ACTION) { t->isAction = true; }
+                        else if (type == VB_RADIAL) {
+                            g_radialMenuState.open = true;
+                            g_radialMenuState.openedByTouch = true;
+                            g_radialMenuState.isActionMenu = false;
+                            g_radialMenuState.numSlices = g_numRadialSlices;
+                            g_radialMenuState.aimX = 0.0f;
+                            g_radialMenuState.aimY = 0.0f;
+                            g_radialMenuState.selectedSlice = -1;
+                        }
                     } else if (!inGameplay) {
                         // Menus: Map absolute position
                         SDLInput_SetAbsoluteCursor(event.tfinger.x, event.tfinger.y);
@@ -435,6 +444,9 @@ class SDLEventWindow
                             SDLInput_BufferKeyEvent(SDL_SCANCODE_RETURN, true, Poseidon::Foundation::GlobalTickCount());
                             SDLInput_BufferKeyEvent(SDL_SCANCODE_RETURN, false, Poseidon::Foundation::GlobalTickCount());
                         }
+                        else if (type == VB_RADIAL) {
+                            SDLInput_CloseRadialMenu(event.type == SDL_EVENT_FINGER_UP);
+                        }
                     }
 #endif
                     if (inGameplay && t->isMove) {
@@ -471,6 +483,15 @@ class SDLEventWindow
                         if (t->buttonId != -1) {
                             g_mobileRenderState[t->buttonId].currX = event.tfinger.x;
                             g_mobileRenderState[t->buttonId].currY = event.tfinger.y;
+                            if (g_mobileButtons[t->buttonId].type == VB_RADIAL && g_radialMenuState.open) {
+                                const float aspect = (_width > 0 && _height > 0) ? _width / static_cast<float>(_height) : 1.0f;
+                                // Scale drag delta by ~14% of screen height so a comfortable thumb swipe reaches any wedge.
+                                const float scale = 1.0f / 0.14f;
+                                g_radialMenuState.aimX = (event.tfinger.x - t->startX) * aspect * scale;
+                                g_radialMenuState.aimY = (event.tfinger.y - t->startY) * scale;
+                                g_radialMenuState.selectedSlice =
+                                    ComputeRadialSlice(g_radialMenuState.aimX, g_radialMenuState.aimY, g_numRadialSlices);
+                            }
                         }
                         
                         if (t->isAction) {

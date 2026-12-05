@@ -342,7 +342,12 @@ class EngineGLES32 : public Engine
     QueueGLES32* _lastQueueSource;
 
     // core pipeline objects for dynamic and queued rendering.
-    unsigned int _vaoScreen = 0; // tlvertex layout bindings.
+    static constexpr int kStreamRingSize = 8;
+    unsigned int _vaoScreenRing[kStreamRingSize] = {};
+    unsigned int _vboRing[kStreamRingSize] = {};
+    unsigned int _iboRing[kStreamRingSize] = {};
+    int _streamRingIdx = 0;
+    unsigned int _vaoScreen = 0; // active tlvertex layout bindings.
     unsigned int _vaoMesh = 0;   // svertex layout bindings.
     unsigned int _vbo = 0;
     unsigned int _ibo = 0;

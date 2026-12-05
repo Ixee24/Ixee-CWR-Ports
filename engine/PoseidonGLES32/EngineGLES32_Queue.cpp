@@ -193,19 +193,22 @@ void EngineGLES32::SubmitPending2DBatch()
         return;
     }
 
-    // Upload accumulated 2D vertices and indices with one orphan+upload per buffer per batch,
-    // avoiding per-draw buffer ghosting and glMapBufferRange driver bugs on mobile GPUs.
+    // Rotate through the pre-allocated VAO+VBO+IBO ring so we never orphan buffers
+    // mid-session (eliminating Adreno "Packing allocations" stutters).
+    _streamRingIdx = (_streamRingIdx + 1) % kStreamRingSize;
+    _vbo = _vboRing[_streamRingIdx];
+    _ibo = _iboRing[_streamRingIdx];
+    _vaoScreen = _vaoScreenRing[_streamRingIdx];
+
     const int vertCount = _queueNo._vertexBufferUsed;
     if (vertCount > 0)
     {
         glBindBuffer(GL_ARRAY_BUFFER, _vbo);
-        glBufferData(GL_ARRAY_BUFFER, MeshBufferLength * sizeof(TLVertex), nullptr, GL_DYNAMIC_DRAW);
         glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(vertCount) * sizeof(TLVertex), _vboMirror.data());
     }
 
     GLES32Bind::Vao(_vaoScreen);
     Poseidon::render::ibo::BindOnActiveVao(_ibo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, IndexBufferLength * sizeof(WORD), nullptr, GL_DYNAMIC_DRAW);
     glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(_iboMirror.size()) * sizeof(WORD),
                     _iboMirror.data());
 

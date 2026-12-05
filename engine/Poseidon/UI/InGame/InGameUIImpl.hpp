@@ -323,6 +323,7 @@ class InGameUI: public AbstractUI
 	~InGameUI() override;
 
 	RString GetActionMenuTexts() const override;
+	bool ExecuteActionMenuItem(int index) override;
 	RString GetCommandMenuTexts() const override;
 
 	void DrawHUD

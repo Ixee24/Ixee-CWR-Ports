@@ -1,6 +1,7 @@
 #pragma once
 
 #ifdef __ANDROID__
+#include <cmath>
 
 enum VirtualButtonType
 {
@@ -12,7 +13,8 @@ enum VirtualButtonType
     VB_KEY = 6,
     VB_ZOOM_LOOK = 7,
     VB_TAPHOLD = 8,
-    VB_TOGGLE = 9
+    VB_TOGGLE = 9,
+    VB_RADIAL = 10
 };
 
 struct VirtualButtonDef
@@ -34,9 +36,61 @@ struct VirtualTouchRenderState
     float currY = 0.0f;
 };
 
+struct RadialSliceDef
+{
+    const char* label = nullptr;
+    int scancode = 0;
+};
+
+struct RadialMenuState
+{
+    bool open = false;
+    bool openedByTouch = false;
+    bool isActionMenu = false;
+    float aimX = 0.0f;
+    float aimY = 0.0f;
+    int selectedSlice = -1;
+    int numSlices = 0;
+    char actionLabels[8][48] = {};
+};
+
 extern VirtualButtonDef g_mobileButtons[];
 extern const int g_numMobileButtons;
 extern VirtualTouchRenderState g_mobileRenderState[32];
 extern bool g_mobileTouchControlsVisible;
+
+extern const RadialSliceDef g_radialSlices[];
+extern const int g_numRadialSlices;
+extern RadialMenuState g_radialMenuState;
+
+/// Closes the radial menu and, when commit is true and a slice is selected, triggers its keybind.
+void SDLInput_CloseRadialMenu(bool commit);
+
+/// Computes the active radial slice index [-1 for center cancel, 0..N-1] from normalized aim.
+inline int ComputeRadialSlice(float aimX, float aimY, int numSlices)
+{
+    if (numSlices <= 0)
+        return -1;
+    const float lenSq = aimX * aimX + aimY * aimY;
+    if (lenSq < 0.25f * 0.25f)
+        return -1;
+
+    constexpr float kTwoPi = 6.28318530718f;
+    constexpr float kHalfPi = 1.57079632679f;
+    const float sliceAngle = kTwoPi / static_cast<float>(numSlices);
+    // Angle clockwise from 12 o'clock (-pi/2), shifted by half a slice so slice 0 is centered at top.
+    float angle = std::atan2(aimY, aimX) + kHalfPi + sliceAngle * 0.5f;
+    while (angle < 0.0f)
+        angle += kTwoPi;
+    while (angle >= kTwoPi)
+        angle -= kTwoPi;
+
+    int idx = static_cast<int>(angle / sliceAngle);
+    if (idx < 0)
+        idx = 0;
+    if (idx >= numSlices)
+        idx = numSlices - 1;
+    return idx;
+}
 
 #endif // __ANDROID__

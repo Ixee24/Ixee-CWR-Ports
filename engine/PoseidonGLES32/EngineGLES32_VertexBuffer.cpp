@@ -339,11 +339,10 @@ void EngineGLES32::EmitDraw(const Poseidon::render::frame::Draw& d)
 
     // Per-draw world-matrix upload from the typed `Draw.world` —
     // never inherited from whatever was last in `_currentDrawItem`.
-    // `UploadVSWorldMatrix` flushes VS constants internally;
-    // FlushPSConstants is explicit because PS-side state (material,
-    // sampler, texture-color routing) is bound by the descriptor /
-    // `ApplyPipeline` path.
-    UploadVSWorldMatrix(reinterpret_cast<const float*>(&d.world));
+    // Instanced runs already uploaded their matrices via BeginInstancedRunUpload();
+    // calling UploadVSWorldMatrix here would advance the UBO ring away from them.
+    if (_instCount <= 1)
+        UploadVSWorldMatrix(reinterpret_cast<const float*>(&d.world));
     FlushPSConstants();
 
     const std::intptr_t offsetBytes = Poseidon::render::frame::ComputeIndexByteOffset(d.indexBegin, sizeof(VertexIndex));
