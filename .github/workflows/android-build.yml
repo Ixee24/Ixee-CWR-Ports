@@ -74,6 +74,15 @@ jobs:
           gradle assembleDebug
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA-256|Signer"
 
+      - name: Refresh android-latest tag & release date
+        if: github.event_name == 'push' && github.ref == 'refs/heads/port/android-arm64'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete android-latest --yes || true
+          git tag -f android-latest
+          git push -f origin android-latest
+
       - name: Release APK
         uses: softprops/action-gh-release@v2
         if: github.event_name == 'push' && github.ref == 'refs/heads/port/android-arm64'

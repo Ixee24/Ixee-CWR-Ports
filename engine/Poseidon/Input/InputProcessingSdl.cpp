@@ -78,6 +78,35 @@ RadialMenuState g_radialMenuState;
 
 void SDLInput_BufferKeyEvent(SDL_Scancode sc, bool down, DWORD timestamp);
 
+namespace
+{
+constexpr int kMaxPendingTapReleases = 8;
+SDL_Scancode sPendingTapReleases[kMaxPendingTapReleases] = {};
+int sPendingTapReleaseCount = 0;
+
+/// Buffers a key press now and releases it on the next ProcessJoystick_SDL frame so
+/// GInput.keyboard.Update() always sees a full-frame press instead of a 0-ms same-tick tap.
+void TapKey(SDL_Scancode sc)
+{
+    const DWORD ts = GlobalTickCount();
+    SDLInput_BufferKeyEvent(sc, true, ts);
+    if (sPendingTapReleaseCount < kMaxPendingTapReleases)
+        sPendingTapReleases[sPendingTapReleaseCount++] = sc;
+    else
+        SDLInput_BufferKeyEvent(sc, false, ts + 1);
+}
+
+void FlushPendingTapReleases()
+{
+    if (sPendingTapReleaseCount == 0)
+        return;
+    const DWORD ts = GlobalTickCount();
+    for (int i = 0; i < sPendingTapReleaseCount; ++i)
+        SDLInput_BufferKeyEvent(sPendingTapReleases[i], false, ts);
+    sPendingTapReleaseCount = 0;
+}
+} // namespace
+
 void SDLInput_CloseRadialMenu(bool commit)
 {
     if (commit && g_radialMenuState.selectedSlice >= 0)
@@ -89,10 +118,7 @@ void SDLInput_CloseRadialMenu(bool commit)
         }
         else if (g_radialMenuState.selectedSlice < g_numRadialSlices)
         {
-            const auto sc = static_cast<SDL_Scancode>(g_radialSlices[g_radialMenuState.selectedSlice].scancode);
-            const auto ts = Poseidon::Foundation::GlobalTickCount();
-            SDLInput_BufferKeyEvent(sc, true, ts);
-            SDLInput_BufferKeyEvent(sc, false, ts);
+            TapKey(static_cast<SDL_Scancode>(g_radialSlices[g_radialMenuState.selectedSlice].scancode));
         }
     }
     g_radialMenuState.open = false;
@@ -581,6 +607,8 @@ static void BufferControllerFaceAndShoulderIntents(bool suppressConfirm)
 
 void ProcessJoystick_SDL()
 {
+    FlushPendingTapReleases();
+
     for (int i = 0; i < N_JOYSTICK_BUTTONS; i++)
     {
         GInput.gamepad.stickButtons[i] = 0;
@@ -662,51 +690,26 @@ void ProcessJoystick_SDL()
     GInput.gamepad.stickAxis[4] = ry;
 
 #ifdef __ANDROID__
-    // Hold D-Pad Up for utility radial, or hold A for live action-menu radial (aim with right stick).
+    // Arma Reforger-style radials: hold RB for Utility/Equipment radial, or hold D-Pad Down for Action radial.
     const bool inGameplayRadial = sGamepad && GApp && GApp->IsInGameplay();
     const bool lbForHold = inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) != 0;
     const bool rbForHold = inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) != 0;
-    const bool utilRadialHeld = inGameplayRadial && !lbForHold && !rbForHold &&
-                                SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_DPAD_UP) != 0;
-    const bool aDown = inGameplayRadial && !lbForHold && !rbForHold &&
-                       SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_SOUTH) != 0;
+    const bool utilRadialHeld = inGameplayRadial && rbForHold && !lbForHold;
+    const bool actionRadialHeld = inGameplayRadial && !lbForHold && !rbForHold &&
+                                  SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) != 0;
 
-    static Uint64 sADownMs = 0;
-    static bool sAPrev = false;
-    static bool sAActionRadialOpen = false;
-    const Uint64 nowMs = SDL_GetTicks();
-
-    if (aDown && !sAPrev)
-    {
-        sADownMs = nowMs;
-        sAActionRadialOpen = false;
-    }
-    if (aDown && !sAActionRadialOpen && (nowMs - sADownMs >= 260))
+    static bool sActionRadialPrev = false;
+    if (actionRadialHeld && !sActionRadialPrev)
     {
         if (PopulateActionRadialLabels())
         {
-            sAActionRadialOpen = true;
             g_radialMenuState.open = true;
             g_radialMenuState.openedByTouch = false;
             g_radialMenuState.isActionMenu = true;
+            g_radialMenuState.selectedSlice = -1;
         }
     }
-    if (!aDown && sAPrev)
-    {
-        if (sAActionRadialOpen)
-        {
-            SDLInput_CloseRadialMenu(true);
-            sAActionRadialOpen = false;
-        }
-        else if (inGameplayRadial && !lbForHold && !rbForHold)
-        {
-            // Quick tap A executes the currently selected action.
-            const DWORD ts = GlobalTickCount();
-            SDLInput_BufferKeyEvent(SDL_SCANCODE_RETURN, true, ts);
-            SDLInput_BufferKeyEvent(SDL_SCANCODE_RETURN, false, ts);
-        }
-    }
-    sAPrev = aDown;
+    sActionRadialPrev = actionRadialHeld;
 
     if (utilRadialHeld)
     {
@@ -718,7 +721,7 @@ void ProcessJoystick_SDL()
         g_radialMenuState.aimY = ry;
         g_radialMenuState.selectedSlice = ComputeRadialSlice(rx, ry, g_numRadialSlices);
     }
-    else if (sAActionRadialOpen)
+    else if (actionRadialHeld && g_radialMenuState.open && g_radialMenuState.isActionMenu)
     {
         g_radialMenuState.aimX = rx;
         g_radialMenuState.aimY = ry;
@@ -830,20 +833,21 @@ void ProcessJoystick_SDL()
     {
         struct ModifierChord
         {
-            bool useRB;
+            bool requireLB;
             SDL_GamepadButton button;
             SDL_Scancode scancode;
         };
         static const ModifierChord kChords[] = {
-            // LB chords (zoom, lean; utilities live in the radial menu)
-            {false, SDL_GAMEPAD_BUTTON_DPAD_UP,    SDL_SCANCODE_KP_PLUS},  // LB + Up: Zoom In
-            {false, SDL_GAMEPAD_BUTTON_DPAD_DOWN,  SDL_SCANCODE_KP_MINUS}, // LB + Down: Zoom Out
-            {false, SDL_GAMEPAD_BUTTON_DPAD_LEFT,  SDL_SCANCODE_X},        // LB + Left: Lean Left
-            {false, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_SCANCODE_C},        // LB + Right: Lean Right
-            // RB chords (target lock, radio channels)
-            {true,  SDL_GAMEPAD_BUTTON_EAST,       SDL_SCANCODE_TAB},      // RB + B: Lock Target
-            {true,  SDL_GAMEPAD_BUTTON_DPAD_LEFT,  SDL_SCANCODE_COMMA},    // RB + Left: Prev Channel
-            {true,  SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_SCANCODE_PERIOD},   // RB + Right: Next Channel
+            // LB chords (freelook + quick combat actions)
+            {true,  SDL_GAMEPAD_BUTTON_EAST,       SDL_SCANCODE_TAB},      // LB + B: Lock Target
+            {true,  SDL_GAMEPAD_BUTTON_DPAD_UP,    SDL_SCANCODE_KP_PLUS},  // LB + Up: Zoom In
+            {true,  SDL_GAMEPAD_BUTTON_DPAD_DOWN,  SDL_SCANCODE_KP_MINUS}, // LB + Down: Zoom Out
+            {true,  SDL_GAMEPAD_BUTTON_DPAD_LEFT,  SDL_SCANCODE_X},        // LB + Left: Lean Left
+            {true,  SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_SCANCODE_C},        // LB + Right: Lean Right
+            // Direct D-Pad Up/Left/Right (squad select & radio channels; Compass/Watch live in Utility Radial)
+            {false, SDL_GAMEPAD_BUTTON_DPAD_UP,    SDL_SCANCODE_GRAVE},    // Up: Squad / Command Select
+            {false, SDL_GAMEPAD_BUTTON_DPAD_LEFT,  SDL_SCANCODE_COMMA},    // Left: Prev Channel
+            {false, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_SCANCODE_PERIOD},   // Right: Next Channel
         };
         constexpr int kNumChords = sizeof(kChords) / sizeof(kChords[0]);
         static bool sChordActive[kNumChords] = {};
@@ -856,7 +860,7 @@ void ProcessJoystick_SDL()
 
         for (int i = 0; i < kNumChords; ++i)
         {
-            const bool modHeld = kChords[i].useRB ? (rbHeld && !lbHeld) : (lbHeld && !rbHeld);
+            const bool modHeld = kChords[i].requireLB ? (lbHeld && !rbHeld) : (inGameplay && sGamepad && !lbHeld && !rbHeld);
             const bool active = modHeld && SDL_GetGamepadButton(sGamepad, kChords[i].button) != 0;
             if (active != sChordActive[i])
             {
@@ -889,8 +893,7 @@ void ProcessJoystick_SDL()
             }
             else if (inGameplay)
             {
-                SDLInput_BufferKeyEvent(SDL_SCANCODE_V, true, ts);
-                SDLInput_BufferKeyEvent(SDL_SCANCODE_V, false, ts);
+                TapKey(SDL_SCANCODE_V);
             }
         }
         sLtPrev = ltDown;
@@ -914,8 +917,7 @@ void ProcessJoystick_SDL()
             const SDL_Scancode sc = sAssumedProne ? SDL_SCANCODE_Q : SDL_SCANCODE_Z;
             sAssumedProne = !sAssumedProne;
             sAssumedCrouch = false;
-            SDLInput_BufferKeyEvent(sc, true, ts);
-            SDLInput_BufferKeyEvent(sc, false, ts);
+            TapKey(sc);
         }
         if (!bDown && sBPrev && !sBHoldFired && inGameplay)
         {
@@ -936,10 +938,31 @@ void ProcessJoystick_SDL()
                 sc = SDL_SCANCODE_Z;
                 sAssumedCrouch = true;
             }
-            SDLInput_BufferKeyEvent(sc, true, ts);
-            SDLInput_BufferKeyEvent(sc, false, ts);
+            TapKey(sc);
         }
         sBPrev = bDown;
+
+        // BACK/Select: Tap (<260ms) = Map (M); Hold (>=260ms) = 1st/3rd Person View (KP_ENTER)
+        static bool sBackPrev = false;
+        static bool sBackHoldFired = false;
+        static Uint64 sBackDownMs = 0;
+        const bool backDown = inGameplay && sGamepad && !lbHeld && !rbHeld &&
+                              SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_BACK) != 0;
+        if (backDown && !sBackPrev)
+        {
+            sBackDownMs = nowMs;
+            sBackHoldFired = false;
+        }
+        if (backDown && !sBackHoldFired && (nowMs - sBackDownMs >= 260))
+        {
+            sBackHoldFired = true;
+            TapKey(SDL_SCANCODE_KP_ENTER);
+        }
+        if (!backDown && sBackPrev && !sBackHoldFired && inGameplay)
+        {
+            TapKey(SDL_SCANCODE_M);
+        }
+        sBackPrev = backDown;
 
         // Suppress base face/dpad actions while a shoulder modifier is held so chords don't double-fire.
         if (lbHeld || rbHeld)

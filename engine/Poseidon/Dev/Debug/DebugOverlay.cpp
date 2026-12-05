@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <map>
 #include <string_view>
 #include <system_error>
@@ -1702,6 +1703,25 @@ void Init(SDL_Window* window, void* glContext)
     io.IniFilename = nullptr; // no imgui.ini side-effects
     ImGui::StyleColorsDark();
 
+#ifdef __ANDROID__
+    // Load a crisp high-DPI system TTF instead of ImGui's 13px ProggyClean bitmap font
+    // so touch labels and radial menu text stay sharp on high-resolution displays.
+    static const char* kAndroidFontPaths[] = {
+        "/system/fonts/Roboto-Medium.ttf",
+        "/system/fonts/Roboto-Regular.ttf",
+        "/system/fonts/DroidSans.ttf",
+    };
+    for (const char* path : kAndroidFontPaths)
+    {
+        if (std::FILE* f = std::fopen(path, "rb"))
+        {
+            std::fclose(f);
+            if (io.Fonts->AddFontFromFileTTF(path, 34.0f))
+                break;
+        }
+    }
+#endif
+
     if (!ImGui_ImplSDL3_InitForOpenGL(window, glContext))
     {
         LOG_ERROR(Graphics, "DebugOverlay: ImGui_ImplSDL3_InitForOpenGL failed");
@@ -1842,7 +1862,7 @@ static void DrawMobileControls() {
                 draw->AddCircleFilled(ImVec2(cx, cy), br * 0.45f, IM_COL32(255, 255, 255, 110), 24);
             }
 
-            float fontSize = std::clamp(br * 0.42f, 12.0f, ImGui::GetFontSize() * 1.5f);
+            float fontSize = std::clamp(br * 0.45f, 16.0f, 64.0f);
             ImVec2 txtSize = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, btn.name);
             ImVec2 txtPos(bx - txtSize.x * 0.5f, by - txtSize.y * 0.5f);
             draw->AddText(font, fontSize, ImVec2(txtPos.x + 1.0f, txtPos.y + 1.0f), IM_COL32(0, 0, 0, 180), btn.name);
@@ -1902,7 +1922,7 @@ static void DrawRadialMenu() {
     draw->AddCircleFilled(center, innerR, IM_COL32(20, 24, 28, 210), 24);
     draw->AddCircle(center, innerR, IM_COL32(235, 240, 245, 180), 24, 1.8f);
 
-    const float labelFontSize = std::clamp(outerR * 0.13f, 14.0f, ImGui::GetFontSize() * 1.6f);
+    const float labelFontSize = std::clamp(outerR * 0.13f, 20.0f, 52.0f);
     for (int i = 0; i < numSlices; ++i) {
         const float mid = -kHalfPi + static_cast<float>(i) * sliceAngle;
         const float lx = center.x + std::cos(mid) * (outerR * 0.64f);
@@ -1919,7 +1939,7 @@ static void DrawRadialMenu() {
     // Center "Cancel" hint
     const char* cancelLabel = (::g_radialMenuState.selectedSlice < 0) ? "Cancel" : "";
     if (cancelLabel[0] != '\0') {
-        const float cSize = std::clamp(innerR * 0.42f, 11.0f, ImGui::GetFontSize() * 1.1f);
+        const float cSize = std::clamp(innerR * 0.44f, 16.0f, 36.0f);
         const ImVec2 sz = font->CalcTextSizeA(cSize, FLT_MAX, 0.0f, cancelLabel);
         draw->AddText(font, cSize, ImVec2(center.x - sz.x * 0.5f, center.y - sz.y * 0.5f),
                       IM_COL32(235, 240, 245, 200), cancelLabel);

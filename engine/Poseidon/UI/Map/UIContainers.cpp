@@ -1612,6 +1612,34 @@ bool Display::DoKeyDown(unsigned nChar, unsigned nRepCnt, unsigned nFlags)
     }
 }
 
+bool ControlsContainer::ClickMouseOver()
+{
+    if (_indexMouseOver.IsNull())
+        return false;
+    IControl* ctrl = Ctrl(_indexMouseOver);
+    if (!ctrl || !ctrl->IsVisible() || !ctrl->IsEnabled())
+        return false;
+    const float mouseX = 0.5f * (_lastX + 1.0f);
+    const float mouseY = 0.5f * (_lastY + 1.0f);
+    if (!ctrl->IsInside(mouseX, mouseY))
+        return false;
+    SetFocus(_indexMouseOver);
+    ctrl->OnLButtonDown(mouseX, mouseY);
+    ctrl->OnLButtonUp(mouseX, mouseY);
+    if (_exit >= 0 && !_destroyed)
+    {
+        if (CanDestroy())
+        {
+            Destroy();
+        }
+        else
+        {
+            _exit = -1;
+        }
+    }
+    return true;
+}
+
 bool Display::DoControllerUiAction(Poseidon::ControllerUiAction action)
 {
     Poseidon::ControllerMenuUiLayout layout;
@@ -1621,6 +1649,13 @@ bool Display::DoControllerUiAction(Poseidon::ControllerUiAction action)
     while (ptr->Child())
     {
         ptr = ptr->Child();
+    }
+
+    if (action == Poseidon::ControllerUiAction::Confirm)
+    {
+        ControlsContainer* target = ptr->GetMsgBox() ? ptr->GetMsgBox() : ptr;
+        if (target->ClickMouseOver())
+            return true;
     }
 
     if (dispatch.kind == Poseidon::ControllerUiDispatchKind::KeyTap)
