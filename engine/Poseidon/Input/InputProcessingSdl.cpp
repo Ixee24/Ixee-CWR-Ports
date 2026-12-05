@@ -76,6 +76,8 @@ VirtualTouchRenderState g_mobileRenderState[32];
 bool g_mobileTouchControlsVisible = true;
 RadialMenuState g_radialMenuState;
 
+void SDLInput_BufferKeyEvent(SDL_Scancode sc, bool down, DWORD timestamp);
+
 void SDLInput_CloseRadialMenu(bool commit)
 {
     if (commit && g_radialMenuState.selectedSlice >= 0)
