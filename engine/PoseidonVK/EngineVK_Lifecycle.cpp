@@ -189,7 +189,7 @@ bool EngineVK::CreateVkInstance()
     }
 
     std::vector<const char*> layers;
-    if (AppConfig::Instance().DevMode())
+    if (AppConfig::Instance().VkValidate())
     {
         uint32_t layerCount = 0;
         vkEnumerateInstanceLayerProperties(&layerCount, nullptr);

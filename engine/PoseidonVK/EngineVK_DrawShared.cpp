@@ -345,7 +345,10 @@ void EngineVK::EmitDraw(const render::frame::Draw& d)
     if (vbuf)
     {
         const bool useDyn = (vbuf->_activeFrame == _currentFrame && vbuf->_activeVbo != VK_NULL_HANDLE);
-        if (ShouldDevDumpFrame())
+        const bool isPlainTerrain = _devDumpingGameplay &&
+                                    d.descriptor.pass == render::PassKind::WorldOpaque &&
+                                    d.descriptor.blend == render::BlendMode::Opaque;
+        if (ShouldDevDumpFrame() && !isPlainTerrain)
         {
             static std::unordered_set<uint64_t> s_seenED;
             const uint64_t sig = (static_cast<uint64_t>(d.textures[0].id) << 24) ^

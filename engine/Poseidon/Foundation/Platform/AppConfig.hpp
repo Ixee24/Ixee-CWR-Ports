@@ -222,6 +222,7 @@ public:
     /// Game / Console / Profile / Memory / Font tabs).  In ship builds
     /// the panel never opens when the flag isn't set.
     bool DevMode() const { return _devMode; }
+    bool VkValidate() const { return _vkValidate; }
 
     /// Confirm-revert modal timeout (seconds).  0 = use the engine default
     /// (15s).  Tests set this to a small value via --confirm-revert-timeout
@@ -428,6 +429,7 @@ private:
     bool _writeMPReport = false;
     bool _autoTest = false;
     bool _devMode = false;
+    bool _vkValidate = false;
     float _confirmRevertTimeoutSeconds = 0.f; // 0 → engine default (15s)
     float _appTimeoutSeconds = 0.f;
     std::string _testMissionPath;

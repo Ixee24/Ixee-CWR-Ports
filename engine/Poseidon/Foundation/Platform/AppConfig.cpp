@@ -618,6 +618,9 @@ void AppConfig::ParseCommandLine(int argc, char** argv)
         showOption(debugGroup->add_flag("--logfiles,--log-files", _logFileOps, "Enable file operation logging"),
                    CliHelpVisibility::Dev);
 
+        showOption(debugGroup->add_flag("--vk-validate", _vkValidate, "Enable Vulkan Khronos validation layers"),
+                   CliHelpVisibility::Dev);
+
         showOption(debugGroup->add_flag("--netlog,--net-log", _netLog, "Enable network logging"),
                    CliHelpVisibility::Dev);
         showOption(debugGroup->add_flag("--write-mpreport,--after-action-report", _writeMPReport,
