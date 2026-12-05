@@ -12,6 +12,28 @@
 
 #include <PoseidonGLES32/GLESCompat.hpp>
 #include <cstdio>
+#include <cstring>
+
+namespace
+{
+/// Appends a disjoint sub-range to a dynamic GL buffer without stalling or ghosting in-flight draws.
+void StreamBufferAppend(GLenum target, GLintptr offsetBytes, GLsizeiptr sizeBytes, const void* data)
+{
+    if (sizeBytes <= 0)
+        return;
+
+    // GL_MAP_UNSYNCHRONIZED_BIT promises the driver this append range is disjoint from all
+    // prior unsubmitted draws, preventing Adreno from ghosting the whole buffer per FlushQueue.
+    if (void* dst = glMapBufferRange(target, offsetBytes, sizeBytes, GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT))
+    {
+        std::memcpy(dst, data, static_cast<size_t>(sizeBytes));
+        glUnmapBuffer(target);
+        return;
+    }
+
+    glBufferSubData(target, offsetBytes, sizeBytes, data);
+}
+} // namespace
 
 WORD* EngineGLES32::QueueAdd(QueueGLES32& queue, int n)
 {
@@ -91,11 +113,11 @@ void EngineGLES32::FlushQueue(QueueGLES32& queue, int index)
         // same-shader call can leave a different vao bound from another path.
         // bind _vaoScreen explicitly because it matches the TLVertex layout.
         GLES32Bind::Vao(_vaoScreen);
-        // this direct vao bind desynchronizes the vao from _vertexShaderSel, which
-        // ApplyPipeline assumes stays paired with the shader selection.
-        // invalidate the pipeline cache so the next 3d draw reselects its shader
-        // and rebinds the mesh vao.
-        InvalidatePipelineCache();
+        // Only invalidate the pipeline cache when _vertexShaderSel is not already
+        // VSScreen so consecutive 2D flushes keep their cached pipeline state while
+        // still forcing the next 3D draw to reselect its shader and mesh VAO.
+        if (_vertexShaderSel != VSScreen)
+            InvalidatePipelineCache();
 
         // upload indices.
         int indexOffset = 0;
@@ -105,7 +127,8 @@ void EngineGLES32::FlushQueue(QueueGLES32& queue, int index)
         if (n + queue._indexBufferUsed <= IndexBufferLength && !queue._firstIndex)
         {
             indexOffset = queue._indexBufferUsed;
-            glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, indexOffset * sizeof(WORD), ibSize, triq._triangleQueue.Data());
+            StreamBufferAppend(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLintptr>(indexOffset) * sizeof(WORD),
+                               static_cast<GLsizeiptr>(ibSize), triq._triangleQueue.Data());
         }
         else
         {
@@ -436,7 +459,8 @@ void EngineGLES32::UploadPendingVertices()
         return;
     const int first = _vboUploadedVerts;
     glBindBuffer(GL_ARRAY_BUFFER, _vbo);
-    glBufferSubData(GL_ARRAY_BUFFER, first * sizeof(TLVertex), (used - first) * sizeof(TLVertex), &_vboMirror[first]);
+    StreamBufferAppend(GL_ARRAY_BUFFER, static_cast<GLintptr>(first) * sizeof(TLVertex),
+                       static_cast<GLsizeiptr>(used - first) * sizeof(TLVertex), &_vboMirror[first]);
     _vboUploadedVerts = used;
 }
 
