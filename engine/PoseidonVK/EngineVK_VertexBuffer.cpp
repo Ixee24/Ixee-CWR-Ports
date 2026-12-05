@@ -168,7 +168,7 @@ void VertexBufferVK::Update(const Shape& src, bool dynamic)
     if (_dynamic || dynamic || bufferDirty)
     {
         const int nVerts = src.NVertex();
-        if (_engine && nVerts > 0 && nVerts <= _vertexCount)
+        if ((_dynamic || dynamic) && _engine && nVerts > 0 && nVerts <= _vertexCount)
         {
             VkBuffer dynBuf = VK_NULL_HANDLE;
             VkDeviceSize dynOffset = 0;
@@ -179,6 +179,7 @@ void VertexBufferVK::Update(const Shape& src, bool dynamic)
                 _engine->FlushDynamicMeshVertices(dynOffset, static_cast<VkDeviceSize>(nVerts) * sizeof(SVertex));
                 _activeVbo = dynBuf;
                 _activeVboOffset = dynOffset;
+                _activeFrame = _engine->CurrentFrame();
                 bufferDirty = false;
                 return;
             }
@@ -186,6 +187,7 @@ void VertexBufferVK::Update(const Shape& src, bool dynamic)
         CopyVertices(src);
         _activeVbo = _vbo;
         _activeVboOffset = 0;
+        _activeFrame = -1;
         bufferDirty = false;
     }
 }

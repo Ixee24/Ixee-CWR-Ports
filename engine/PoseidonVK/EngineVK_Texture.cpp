@@ -48,6 +48,11 @@ int SurfaceInfoVK::CreateSurface(const TextureDescVK& desc, Poseidon::PacFormat 
 
 void SurfaceInfoVK::Free(bool lastRef, int refValue)
 {
+    if (_id > 0)
+    {
+        if (EngineVK* engine = static_cast<EngineVK*>(Poseidon::GEngine))
+            engine->_textureRegistry.erase(_id);
+    }
     if (_image != VK_NULL_HANDLE)
     {
         EngineVK* engine = static_cast<EngineVK*>(Poseidon::GEngine);
@@ -72,6 +77,62 @@ TextureVK::TextureVK()
 TextureVK::~TextureVK()
 {
     ReleaseMemory();
+}
+
+static bool IsVkFormatSampledSupported(VkPhysicalDevice dev, VkFormat fmt)
+{
+    if (dev == VK_NULL_HANDLE)
+        return true;
+    VkFormatProperties props{};
+    vkGetPhysicalDeviceFormatProperties(dev, fmt, &props);
+    const VkFormatFeatureFlags req = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+    return (props.optimalTilingFeatures & req) == req;
+}
+
+static VkFormat ResolveNativeVkFormat(PacFormat dFormat)
+{
+    if (dFormat == PacFormat::PacARGB1555)
+        return VK_FORMAT_A1R5G5B5_UNORM_PACK16;
+    if (dFormat == PacFormat::PacRGB565)
+        return VK_FORMAT_R5G6B5_UNORM_PACK16;
+    if (dFormat == PacFormat::PacARGB4444)
+        return VK_FORMAT_B4G4R4A4_UNORM_PACK16;
+    if (dFormat == PacFormat::PacAI88)
+        return VK_FORMAT_R8G8_UNORM;
+    return VK_FORMAT_B8G8R8A8_UNORM; // PacARGB8888
+}
+
+static void ConvertPacked16ToRGBA8(PacFormat fmt, const uint16_t* src, uint8_t* dst, int pixels)
+{
+    for (int i = 0; i < pixels; ++i)
+    {
+        const uint16_t p = src[i];
+        uint8_t r = 0, g = 0, b = 0, a = 255;
+        if (fmt == PacFormat::PacARGB1555)
+        {
+            a = (p & 0x8000u) ? 255 : 0;
+            r = static_cast<uint8_t>(((p >> 10) & 0x1Fu) * 255u / 31u);
+            g = static_cast<uint8_t>(((p >> 5) & 0x1Fu) * 255u / 31u);
+            b = static_cast<uint8_t>((p & 0x1Fu) * 255u / 31u);
+        }
+        else if (fmt == PacFormat::PacRGB565)
+        {
+            r = static_cast<uint8_t>(((p >> 11) & 0x1Fu) * 255u / 31u);
+            g = static_cast<uint8_t>(((p >> 5) & 0x3Fu) * 255u / 63u);
+            b = static_cast<uint8_t>((p & 0x1Fu) * 255u / 31u);
+        }
+        else // PacARGB4444
+        {
+            a = static_cast<uint8_t>(((p >> 12) & 0xFu) * 17u);
+            r = static_cast<uint8_t>(((p >> 8) & 0xFu) * 17u);
+            g = static_cast<uint8_t>(((p >> 4) & 0xFu) * 17u);
+            b = static_cast<uint8_t>((p & 0xFu) * 17u);
+        }
+        dst[i * 4 + 0] = r;
+        dst[i * 4 + 1] = g;
+        dst[i * 4 + 2] = b;
+        dst[i * 4 + 3] = a;
+    }
 }
 
 void TextureVK::InitDesc(TextureDescVK& desc, int levelMin, bool enableDXT)
@@ -102,18 +163,13 @@ void TextureVK::InitDesc(TextureDescVK& desc, int levelMin, bool enableDXT)
     }
     else
     {
-        if (dFormat == PacFormat::PacARGB1555)
-            desc.format = VK_FORMAT_A1R5G5B5_UNORM_PACK16;
-        else if (dFormat == PacFormat::PacRGB565)
-            desc.format = VK_FORMAT_R5G6B5_UNORM_PACK16;
-        else if (dFormat == PacFormat::PacARGB4444)
-            desc.format = VK_FORMAT_B4G4R4A4_UNORM_PACK16; // Use BGRA4444 which matches little-endian 4444
-        else if (dFormat == PacFormat::PacAI88)
-            desc.format = VK_FORMAT_R8G8_UNORM; // Assuming we use a swizzle or just use RG
+        const VkFormat nativeFmt = ResolveNativeVkFormat(dFormat);
+        const bool isPacked16 = (dFormat == PacFormat::PacARGB1555 || dFormat == PacFormat::PacRGB565 ||
+                                 dFormat == PacFormat::PacARGB4444);
+        if (isPacked16 && engine && !IsVkFormatSampledSupported(engine->_physicalDevice, nativeFmt))
+            desc.format = VK_FORMAT_R8G8B8A8_UNORM;
         else
-            // PacARGB8888 pixel data is B,G,R,A in memory (little-endian ARGB),
-            // so it must be sampled as BGRA — R8G8B8A8 here swapped red and blue.
-            desc.format = VK_FORMAT_B8G8R8A8_UNORM; // PacARGB8888
+            desc.format = nativeFmt;
     }
 }
 
@@ -169,9 +225,13 @@ int TextureVK::UploadToGPU(SurfaceInfoVK& surface, int levelMin)
     PacFormat sharedFmt = _mipmaps[levelMin].DstFormat();
     const bool decodeDXT = (sharedFmt >= PacFormat::PacDXT1 && sharedFmt <= PacFormat::PacDXT5) &&
                            (!engine || !engine->SupportsBC());
+    const bool isPacked16 = (sharedFmt == PacFormat::PacARGB1555 || sharedFmt == PacFormat::PacRGB565 ||
+                             sharedFmt == PacFormat::PacARGB4444);
+    const bool decode16ToRGBA = isPacked16 && engine &&
+                                !IsVkFormatSampledSupported(engine->_physicalDevice, ResolveNativeVkFormat(sharedFmt));
 
     int totalSize = 0;
-    if (decodeDXT)
+    if (decodeDXT || decode16ToRGBA)
     {
         for (int i = levelMin; i < _src->GetMipmapCount(); i++)
             totalSize += _mipmaps[i]._w * _mipmaps[i]._h * 4;
@@ -224,7 +284,8 @@ int TextureVK::UploadToGPU(SurfaceInfoVK& surface, int levelMin)
         int aLevel = i - levelMin;
 
         const auto layout = Poseidon::render::mipmap::ComputeLayout(sharedFmt, mip._w, mip._h);
-        int uploadSize = decodeDXT ? (mip._w * mip._h * 4) : layout.dataSize;
+        const bool expandToRGBA = decodeDXT || decode16ToRGBA;
+        int uploadSize = expandToRGBA ? (mip._w * mip._h * 4) : layout.dataSize;
 
         if (decodeDXT)
         {
@@ -266,6 +327,21 @@ int TextureVK::UploadToGPU(SurfaceInfoVK& surface, int levelMin)
                         }
                     }
                 }
+            }
+        }
+        else if (decode16ToRGBA)
+        {
+            dxtScratch.resize(layout.dataSize);
+            int ret = _src->GetMipmapData(dxtScratch.data(), mip, i);
+            if (!ret)
+            {
+                std::memset(mappedData + currentOffset, 0, uploadSize);
+                LOG_WARN(Graphics, "VK: Cannot load mipmap {} level {}", static_cast<const char*>(GetName()), i);
+            }
+            else
+            {
+                ConvertPacked16ToRGBA8(sharedFmt, reinterpret_cast<const uint16_t*>(dxtScratch.data()),
+                                       mappedData + currentOffset, mip._w * mip._h);
             }
         }
         else

@@ -31,6 +31,7 @@ class VertexBufferVK : public VertexBuffer
 
     VkBuffer _activeVbo = VK_NULL_HANDLE;
     VkDeviceSize _activeVboOffset = 0;
+    int _activeFrame = -1;
     
     VkBuffer _ibo = VK_NULL_HANDLE;
     VmaAllocation _iboAllocation = VK_NULL_HANDLE;

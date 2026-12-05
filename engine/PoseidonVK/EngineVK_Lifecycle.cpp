@@ -658,7 +658,11 @@ void EngineVK::InitVulkan()
 
     const int winW = (_w > 0) ? _w : 1280;
     const int winH = (_h > 0) ? _h : 720;
+#ifdef __ANDROID__
+    Uint32 flags = SDL_WINDOW_VULKAN | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_BORDERLESS | SDL_WINDOW_FULLSCREEN;
+#else
     Uint32 flags = SDL_WINDOW_VULKAN | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE;
+#endif
     _sdlWindow = SDL_CreateWindow("Poseidon [Vulkan]", winW, winH, flags);
     if (!_sdlWindow)
     {
@@ -666,6 +670,9 @@ void EngineVK::InitVulkan()
         VkBootLog((std::string("PoseidonVK: SDL_CreateWindow(SDL_WINDOW_VULKAN) failed: ") + SDL_GetError()).c_str());
         return;
     }
+#ifdef __ANDROID__
+    SDL_SetWindowFullscreenMode(_sdlWindow, nullptr);
+#endif
 
     _eventWindow.Attach(_sdlWindow, _w, _h); // Link backend window listener to receive message states
 

@@ -340,8 +340,9 @@ void EngineVK::EmitDraw(const render::frame::Draw& d)
     VertexBufferVK* vbuf = GetVertexBuffer(d.mesh.vao);
     if (vbuf)
     {
-        VkBuffer vertexBuffers[] = {vbuf->_activeVbo ? vbuf->_activeVbo : vbuf->_vbo};
-        VkDeviceSize offsets[] = {vbuf->_activeVbo ? vbuf->_activeVboOffset : 0};
+        const bool useDyn = (vbuf->_activeFrame == _currentFrame && vbuf->_activeVbo != VK_NULL_HANDLE);
+        VkBuffer vertexBuffers[] = {useDyn ? vbuf->_activeVbo : vbuf->_vbo};
+        VkDeviceSize offsets[] = {useDyn ? vbuf->_activeVboOffset : 0};
         vkCmdBindVertexBuffers(cb, 0, 1, vertexBuffers, offsets);
         
         if (vbuf->_ibo)
