@@ -19,10 +19,31 @@
 #include "vk_mem_alloc.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace Poseidon
 {
+#ifdef __ANDROID__
+static void VkBootLog(const char* msg)
+{
+    char* prefPath = SDL_GetPrefPath("cwr", "Poseidon");
+    if (!prefPath) return;
+    std::string path(prefPath);
+    SDL_free(prefPath);
+    if (!path.empty() && path.back() == '/') path.pop_back();
+    path += "/Poseidon/poseidon_boot.log";
+    if (FILE* f = std::fopen(path.c_str(), "a"))
+    {
+        std::fputs(msg, f);
+        std::fputc('\n', f);
+        std::fclose(f);
+    }
+}
+#else
+static inline void VkBootLog(const char*) {}
+#endif
 
 static VKAPI_ATTR VkBool32 VKAPI_CALL VkDebugCallback(
     VkDebugUtilsMessageSeverityFlagBitsEXT severity,
@@ -624,6 +645,7 @@ void EngineVK::InitVulkan()
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
         LOG_ERROR(Graphics, "PoseidonVK: SDL_Init failed: {}", SDL_GetError());
+        VkBootLog("PoseidonVK: SDL_Init failed");
         return;
     }
 
@@ -632,15 +654,16 @@ void EngineVK::InitVulkan()
     if (!_sdlWindow)
     {
         LOG_ERROR(Graphics, "PoseidonVK: SDL_CreateWindow failed: {}", SDL_GetError());
+        VkBootLog("PoseidonVK: SDL_CreateWindow(SDL_WINDOW_VULKAN) failed");
         return;
     }
 
     _eventWindow.Attach(_sdlWindow, _w, _h); // Link backend window listener to receive message states
 
-    if (!CreateVkInstance()) return;
-    if (!CreateVkSurface()) return;
-    if (!PickPhysicalDevice()) return;
-    if (!CreateLogicalDevice()) return;
+    if (!CreateVkInstance())     { VkBootLog("PoseidonVK: CreateVkInstance failed"); return; }
+    if (!CreateVkSurface())      { VkBootLog("PoseidonVK: CreateVkSurface failed"); return; }
+    if (!PickPhysicalDevice())   { VkBootLog("PoseidonVK: PickPhysicalDevice failed"); return; }
+    if (!CreateLogicalDevice())  { VkBootLog("PoseidonVK: CreateLogicalDevice failed"); return; }
     
     VmaVulkanFunctions vulkanFunctions{};
     vulkanFunctions.vkGetInstanceProcAddr = &vkGetInstanceProcAddr;
@@ -655,14 +678,15 @@ void EngineVK::InitVulkan()
     if (vmaCreateAllocator(&allocatorInfo, &_vmaAllocator) != VK_SUCCESS)
     {
         LOG_ERROR(Graphics, "PoseidonVK: vmaCreateAllocator failed");
+        VkBootLog("PoseidonVK: vmaCreateAllocator failed");
         return;
     }
 
-    if (!CreateSwapchain()) return;
-    if (!CreateRenderPass()) return;
-    if (!CreateFramebuffers()) return;
-    if (!CreateCommandPool()) return;
-    if (!CreateSyncObjects()) return;
+    if (!CreateSwapchain())      { VkBootLog("PoseidonVK: CreateSwapchain failed"); return; }
+    if (!CreateRenderPass())     { VkBootLog("PoseidonVK: CreateRenderPass failed"); return; }
+    if (!CreateFramebuffers())   { VkBootLog("PoseidonVK: CreateFramebuffers failed"); return; }
+    if (!CreateCommandPool())    { VkBootLog("PoseidonVK: CreateCommandPool failed"); return; }
+    if (!CreateSyncObjects())    { VkBootLog("PoseidonVK: CreateSyncObjects failed"); return; }
 
     for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
     {
@@ -867,6 +891,7 @@ void EngineVK::InitVulkan()
     }
 
     _vkReady = true;
+    VkBootLog("PoseidonVK: InitVulkan succeeded");
     LOG_INFO(Graphics, "PoseidonVK: vulkan pipeline fully initialized");
 }
 
