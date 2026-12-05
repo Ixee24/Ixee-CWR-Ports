@@ -346,7 +346,7 @@ RString EngineVK::GetDebugName() const
 
 RString EngineVK::GetRendererName() const
 {
-    return "Vulkan 1.1+ (PoseidonVK)";
+    return "Vulkan 1.1+";
 }
 
 bool EngineVK::GetTL() const
