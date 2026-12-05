@@ -192,6 +192,7 @@ class EngineVK : public Engine
     friend class SurfaceInfoVK;
     friend class TextBankVK;
     friend class TextureVK;
+    friend class VertexBufferVK;
 
 protected:
     int _w = 0;
