@@ -331,7 +331,7 @@ protected:
     bool _devDumpingGameplay = false;
     int _prevFrameEmitDraws = 0;
     bool ShouldDevDumpFrame() const;
-    void DevDumpLine(const char* line);
+    void DevDumpLine(const char* line, bool isQueue = false);
 
     // Active Pass/Render State
     PassId _activePassId = PassId::ScreenSpace;

@@ -48,16 +48,31 @@ bool EngineVK::ShouldDevDumpFrame() const
     return AppConfig::Instance().DevMode() && (_frameCounter == 30 || _devDumpingGameplay);
 }
 
-void EngineVK::DevDumpLine(const char* line)
+void EngineVK::DevDumpLine(const char* line, bool isQueue)
 {
     static int s_lines30 = 0;
-    static int s_linesGameplay = 0;
-    int& count = _devDumpingGameplay ? s_linesGameplay : s_lines30;
-    const int limit = _devDumpingGameplay ? 60 : 35;
+    static int s_gameplayED = 0;
+    static int s_gameplayFQ = 0;
+    static bool s_gameplayHeader = false;
+    if (!_devDumpingGameplay)
+    {
+        if (s_lines30 >= 25)
+            return;
+        if (s_lines30 == 0)
+            VkBootLog("=== VK Frame 30 Draw Dump ===");
+        ++s_lines30;
+        VkBootLog(line);
+        return;
+    }
+    int& count = isQueue ? s_gameplayFQ : s_gameplayED;
+    const int limit = isQueue ? 35 : 40;
     if (count >= limit)
         return;
-    if (count == 0)
-        VkBootLog(_devDumpingGameplay ? "=== VK Gameplay Draw Dump ===" : "=== VK Frame 30 Draw Dump ===");
+    if (!s_gameplayHeader)
+    {
+        s_gameplayHeader = true;
+        VkBootLog("=== VK Gameplay Draw Dump ===");
+    }
     ++count;
     VkBootLog(line);
 }
@@ -65,7 +80,7 @@ void EngineVK::DevDumpLine(const char* line)
 #else
 static inline void VkBootLog(const char*) {}
 bool EngineVK::ShouldDevDumpFrame() const { return false; }
-void EngineVK::DevDumpLine(const char*) {}
+void EngineVK::DevDumpLine(const char*, bool) {}
 #endif
 
 static VKAPI_ATTR VkBool32 VKAPI_CALL VkDebugCallback(

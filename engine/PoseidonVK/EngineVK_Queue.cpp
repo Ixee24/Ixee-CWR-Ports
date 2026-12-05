@@ -234,7 +234,7 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
                               n, static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
                               static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
                               static_cast<int>(key.desc.pass), tid, tName, v0);
-                DevDumpLine(buf);
+                DevDumpLine(buf, true);
             }
         }
 
