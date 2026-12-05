@@ -63,7 +63,7 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             mkdir -p "$HOME/.android"
             printf '%s' "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
-            keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android | grep -E "Alias name|SHA256"
+            keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android | grep -E "Alias name|SHA256:" || true
           else
             echo "WARNING: ANDROID_DEBUG_KEYSTORE_B64 is empty!"
           fi
