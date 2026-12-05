@@ -1,12 +1,13 @@
 # AGENTS.md
 
-Project guide for AI agents and contributors working on **Ixee-CWR-Ports** (`port/android-arm64`).
+Project guide for AI agents and contributors working on **Ixee-CWR-Ports** (`port/android-arm64` and `port/poseidonvk`).
 
 ## 1. Repository & Branches
 
 - **`origin`**: `git@github.com:Ixee24/Ixee-CWR-Ports.git` (default branch: **`port/android-arm64`**; there is no `main` branch on `origin`).
+- **`port/poseidonvk`**: Experimental Vulkan (`PoseidonVK`) bring-up branch on `origin`, forked from `port/android-arm64`.
 - **`upstream`**: `https://github.com/BohemiaInteractive/CWR.git` (`upstream/main`) — `port/android-arm64` tracks upstream CWR `3.05` plus the Android port layer.
-- Always work on `port/android-arm64` unless explicitly asked to create a separate branch.
+- Work on `port/android-arm64` for GLES32/port changes, and `port/poseidonvk` for Vulkan backend bring-up, unless explicitly asked otherwise.
 
 ## 2. Build & Verification
 
@@ -15,7 +16,7 @@ Project guide for AI agents and contributors working on **Ixee-CWR-Ports** (`por
   ```bash
   python3 scripts/check_android_port.py
   ```
-- **CI verification:** All Android builds run via `.github/workflows/android-build.yml` (`Android CI`), building `PoseidonGame` (`targets "PoseidonGame"` in `android/app/build.gradle`) with `ccache` and publishing `app-debug.apk` to the `android-latest` GitHub Release (`prerelease: false`, `make_latest: true`).
+- **CI verification:** All Android builds run via `.github/workflows/android-build.yml` (`Android CI`), building `PoseidonGame` (`targets "PoseidonGame"` in `android/app/build.gradle`) with `ccache`. Pushes to `port/android-arm64` publish `app-debug.apk` to the `android-latest` GitHub Release (`prerelease: false`, `make_latest: true`); pushes to `port/poseidonvk` upload `poseidonvk-debug-apk` as a workflow artifact.
   - Inspect runs with `gh run list -R Ixee24/Ixee-CWR-Ports`, `gh run watch <id> -R Ixee24/Ixee-CWR-Ports --exit-status`, and `gh run view <id> -R Ixee24/Ixee-CWR-Ports --log`.
 
 ## 3. Git, Cadence & Code Quality Rules
@@ -46,6 +47,7 @@ Project guide for AI agents and contributors working on **Ixee-CWR-Ports** (`por
 | Android launcher UI | `android/app/src/main/java/com/cwr/poseidon/LauncherActivity.java`, `PoseidonSDLActivity.java` | Game-data directory checks, launch flags (`--dev`, etc.), `Export .txt` log export |
 | Game entry & boot/perf logs | `apps/cwr/Game/WinMain.cpp` | Android JNI bridge, boot logging, `--dev` `PERF:` frame-time logging |
 | OpenGL ES 3.2 backend | `engine/PoseidonGLES32/` | `EngineGLES32*.cpp`, `GLES32BindCache.*`, `Texture*GLES32*` |
+| Vulkan backend (`port/poseidonvk`) | `engine/PoseidonVK/` | `EngineVK*.cpp`, `TextBankVK.*`, `Shader*VK*`, VMA + `glslang` |
 | Touch input | `engine/Poseidon/Input/AndroidTouch.hpp` | Shared virtual button definitions & touch state |
 | Port consistency check | `scripts/check_android_port.py` | Validates Android port invariants before push |
 

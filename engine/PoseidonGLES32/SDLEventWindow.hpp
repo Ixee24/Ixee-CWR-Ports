@@ -103,7 +103,9 @@ class SDLEventWindow
         {
             if (_mouseGrab)
                 SDL_SetWindowRelativeMouseMode(_sdlWindow, true);
+#ifndef __ANDROID__
             SDL_StartTextInput(_sdlWindow);
+#endif
         }
 
         extern void SetMouseAcquired(bool acquired);
