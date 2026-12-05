@@ -68,6 +68,14 @@ jobs:
             echo "WARNING: ANDROID_DEBUG_KEYSTORE_B64 is empty!"
           fi
 
+      - name: Fetch Vulkan Validation Layer (arm64-v8a)
+        if: github.ref == 'refs/heads/port/poseidonvk'
+        run: |
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          curl -fsSL https://github.com/KhronosGroup/Vulkan-ValidationLayers/releases/download/vulkan-sdk-1.4.363.1/android-binaries-1.4.363.1.tar.gz | \
+            tar -xz --strip-components=2 -C android/app/src/main/jniLibs/arm64-v8a \
+            android-binaries-1.4.363.1/arm64-v8a/libVkLayer_khronos_validation.so
+
       - name: Build APK (Debug)
         working-directory: android
         run: |

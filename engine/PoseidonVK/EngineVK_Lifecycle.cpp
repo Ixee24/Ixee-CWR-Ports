@@ -23,6 +23,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <unordered_set>
 
 namespace Poseidon
 {
@@ -44,17 +45,19 @@ static void VkBootLog(const char* msg)
 }
 bool EngineVK::ShouldDevDumpFrame() const
 {
-    return AppConfig::Instance().DevMode() && _frameCounter == 30;
+    return AppConfig::Instance().DevMode() && (_frameCounter == 30 || _frameCounter == 450);
 }
 
 void EngineVK::DevDumpLine(const char* line)
 {
-    static int s_lines = 0;
-    if (s_lines >= 95)
+    static int s_lines30 = 0;
+    static int s_lines450 = 0;
+    int& count = (_frameCounter == 30) ? s_lines30 : s_lines450;
+    if (count >= 40)
         return;
-    if (s_lines == 0)
-        VkBootLog("=== VK Frame 30 Draw Dump ===");
-    ++s_lines;
+    if (count == 0)
+        VkBootLog(_frameCounter == 30 ? "=== VK Frame 30 Draw Dump ===" : "=== VK Frame 450 Draw Dump ===");
+    ++count;
     VkBootLog(line);
 }
 
@@ -71,7 +74,22 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL VkDebugCallback(
     void* /*user*/)
 {
     if (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT)
+    {
         LOG_ERROR(Graphics, "VK: {}", data->pMessage);
+        if (AppConfig::Instance().DevMode())
+        {
+            static std::unordered_set<int32_t> s_seenIds;
+            static int s_vvlLines = 0;
+            if (s_vvlLines < 35 && s_seenIds.insert(data->messageIdNumber).second)
+            {
+                ++s_vvlLines;
+                std::string msg = std::string("[VVL] ") + (data->pMessage ? data->pMessage : "");
+                if (msg.size() > 360)
+                    msg.resize(360);
+                VkBootLog(msg.c_str());
+            }
+        }
+    }
     else if (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT)
         LOG_WARN(Graphics, "VK: {}", data->pMessage);
     else
@@ -170,16 +188,20 @@ bool EngineVK::CreateVkInstance()
     }
 
     std::vector<const char*> layers;
-    uint32_t layerCount = 0;
-    vkEnumerateInstanceLayerProperties(&layerCount, nullptr);
-    std::vector<VkLayerProperties> available(layerCount);
-    vkEnumerateInstanceLayerProperties(&layerCount, available.data());
-    for (auto& l : available)
+    if (AppConfig::Instance().DevMode())
     {
-        if (strcmp(l.layerName, "VK_LAYER_KHRONOS_validation") == 0)
+        uint32_t layerCount = 0;
+        vkEnumerateInstanceLayerProperties(&layerCount, nullptr);
+        std::vector<VkLayerProperties> available(layerCount);
+        vkEnumerateInstanceLayerProperties(&layerCount, available.data());
+        for (auto& l : available)
         {
-            layers.push_back("VK_LAYER_KHRONOS_validation");
-            break;
+            if (strcmp(l.layerName, "VK_LAYER_KHRONOS_validation") == 0)
+            {
+                layers.push_back("VK_LAYER_KHRONOS_validation");
+                VkBootLog("PoseidonVK: VK_LAYER_KHRONOS_validation enabled");
+                break;
+            }
         }
     }
 
