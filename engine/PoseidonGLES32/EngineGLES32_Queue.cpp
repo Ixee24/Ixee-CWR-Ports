@@ -24,9 +24,13 @@ void StreamBufferAppend(GLenum target, GLintptr offsetBytes, GLsizeiptr sizeByte
 
     // GL_MAP_UNSYNCHRONIZED_BIT promises the driver this append range is disjoint from all
     // prior unsubmitted draws, preventing Adreno from ghosting the whole buffer per FlushQueue.
-    if (void* dst = glMapBufferRange(target, offsetBytes, sizeBytes, GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT))
+    // GL_MAP_FLUSH_EXPLICIT_BIT + glFlushMappedBufferRange ensures the written range is flushed
+    // cleanly before glUnmapBuffer on mobile tiled-GPU drivers.
+    if (void* dst = glMapBufferRange(target, offsetBytes, sizeBytes,
+                                     GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT | GL_MAP_FLUSH_EXPLICIT_BIT))
     {
         std::memcpy(dst, data, static_cast<size_t>(sizeBytes));
+        glFlushMappedBufferRange(target, 0, sizeBytes);
         glUnmapBuffer(target);
         return;
     }
@@ -113,11 +117,10 @@ void EngineGLES32::FlushQueue(QueueGLES32& queue, int index)
         // same-shader call can leave a different vao bound from another path.
         // bind _vaoScreen explicitly because it matches the TLVertex layout.
         GLES32Bind::Vao(_vaoScreen);
-        // Only invalidate the pipeline cache when _vertexShaderSel is not already
-        // VSScreen so consecutive 2D flushes keep their cached pipeline state while
-        // still forcing the next 3D draw to reselect its shader and mesh VAO.
-        if (_vertexShaderSel != VSScreen)
-            InvalidatePipelineCache();
+        // this direct vao bind desynchronizes the vao from _vertexShaderSel, which
+        // ApplyPipeline assumes stays paired with the shader selection.
+        // invalidate the pipeline cache so the next draw re-syncs shader/VAO/state.
+        InvalidatePipelineCache();
 
         // upload indices.
         int indexOffset = 0;
@@ -246,6 +249,7 @@ void EngineGLES32::CloseAllQueues(QueueGLES32& queue)
     FlushAndFreeAllQueues(queue);
     queue._usedCounter = 0;
     queue._firstVertex = true;
+    queue._firstIndex = true;
 }
 
 void EngineGLES32::DoSwitchRenderMode(RenderMode mode)
