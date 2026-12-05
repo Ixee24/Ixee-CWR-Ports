@@ -49,7 +49,7 @@ enum TexLoc
 enum
 {
     MeshBufferLength = 32 * 1024,
-    IndexBufferLength = 4 * 1024
+    IndexBufferLength = 64 * 1024
 };
 
 enum PixelShaderMode
@@ -443,6 +443,8 @@ class EngineGLES32 : public Engine
     int _dbgTotalVertices = 0;
     int _dbgQueueFanCalls = 0;
     int _dbgTotalFanTris = 0;
+    int _dbgFlushQueueCalls = 0;
+    double _dbgLastSwapMs = 0.0;
 
     QueueGLES32 _queueNo;
 

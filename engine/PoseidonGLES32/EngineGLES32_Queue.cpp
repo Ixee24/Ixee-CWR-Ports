@@ -125,6 +125,7 @@ void EngineGLES32::FlushQueue(QueueGLES32& queue, int index)
 
         glDrawElements(GL_TRIANGLES, n, GL_UNSIGNED_SHORT, (void*)(intptr_t)(indexOffset * sizeof(WORD)));
         ++Poseidon::gPerfDrawCalls;
+        ++_dbgFlushQueueCalls;
 
         // record the draw item.
         DrawItem item = {};

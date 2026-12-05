@@ -814,11 +814,18 @@ void EngineGLES32::FlushVSConstants()
 {
     if (!s_vsUBO)
         return;
+    static float s_vsUploaded[sizeof(s_vsShadow) / sizeof(float)] = {};
+    static bool s_vsEverUploaded = false;
+    static GLuint s_vsUploadedUBO = 0;
+    if (s_vsEverUploaded && s_vsUploadedUBO == s_vsUBO && memcmp(s_vsUploaded, s_vsShadow, sizeof(s_vsShadow)) == 0)
+        return;
     // glBindBufferBase is sticky and is done once at UBO creation in
     // InitVertexShaders. per flush, only the buffer contents change.
     glBindBuffer(GL_UNIFORM_BUFFER, s_vsUBO);
-    glBufferData(GL_UNIFORM_BUFFER, sizeof(s_vsShadow), nullptr, GL_DYNAMIC_DRAW);
     glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(s_vsShadow), s_vsShadow);
+    memcpy(s_vsUploaded, s_vsShadow, sizeof(s_vsShadow));
+    s_vsEverUploaded = true;
+    s_vsUploadedUBO = s_vsUBO;
 }
 
 void EngineGLES32::FlushPSConstants()
@@ -1132,9 +1139,16 @@ void EngineGLES32::UploadVSWorldMatrix(const float worldMatrix[16])
     // the VSConstants world member stays as std140 padding.
     if (s_worldUBO)
     {
+        static float s_worldSlot0[16] = {};
+        static bool s_worldSlot0Valid = false;
+        static GLuint s_worldUploadedUBO = 0;
+        if (s_worldSlot0Valid && s_worldUploadedUBO == s_worldUBO && memcmp(s_worldSlot0, worldMatrix, 64) == 0)
+            return;
         glBindBuffer(GL_UNIFORM_BUFFER, s_worldUBO);
-        glBufferData(GL_UNIFORM_BUFFER, 256 * 64, nullptr, GL_DYNAMIC_DRAW);
         glBufferSubData(GL_UNIFORM_BUFFER, 0, 64, worldMatrix);
+        memcpy(s_worldSlot0, worldMatrix, 64);
+        s_worldSlot0Valid = true;
+        s_worldUploadedUBO = s_worldUBO;
         return;
     }
     // Per-draw path: only the world matrix changed — upload its 64 bytes
@@ -1144,7 +1158,6 @@ void EngineGLES32::UploadVSWorldMatrix(const float worldMatrix[16])
     if (!s_vsUBO)
         return;
     glBindBuffer(GL_UNIFORM_BUFFER, s_vsUBO);
-    glBufferData(GL_UNIFORM_BUFFER, sizeof(s_vsShadow), nullptr, GL_DYNAMIC_DRAW);
     glBufferSubData(GL_UNIFORM_BUFFER, VSConst::SlotWorld * 4 * sizeof(float), 64, s_vsShadow + VSConst::SlotWorld * 4);
 }
 

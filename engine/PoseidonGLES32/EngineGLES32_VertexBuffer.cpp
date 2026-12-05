@@ -617,7 +617,13 @@ void EngineGLES32::BackToFront()
     CaptureScreenshotIfPending();
 
     if (_glContext && _sdlWindow)
+    {
+        const uint64_t t0 = SDL_GetPerformanceCounter();
         SDL_GL_SwapWindow(_sdlWindow);
+        const uint64_t t1 = SDL_GetPerformanceCounter();
+        const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
+        _dbgLastSwapMs = freq > 0.0 ? (static_cast<double>(t1 - t0) * 1000.0 / freq) : 0.0;
+    }
 
     // Frame boundary: apply a pending render-scale change and (re)bind the
     // frame render target for the next frame's draws.
