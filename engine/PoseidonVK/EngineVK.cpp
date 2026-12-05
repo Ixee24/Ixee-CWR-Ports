@@ -124,6 +124,8 @@ void EngineVK::InitDraw(bool clear, PackedColor color)
     _dynMeshVboOffset = 0;
     if (!_devGameplayDumped && _prevFrameEmitDraws > 500)
         _devDumpingGameplay = true;
+    else if (!_devUIDumped && _prevFrameFlushQueues > 200)
+        _devDumpingUI = true;
 
     VkCommandBuffer cb = _commandBuffers[_currentFrame];
     vkResetCommandBuffer(cb, 0);
@@ -216,10 +218,16 @@ void EngineVK::NextFrame()
 
     LOG_INFO(Graphics, "VK Frame summary: EmitDraw = {}, FlushQueue = {}", g_emitDrawCalls, g_flushQueueCalls);
     _prevFrameEmitDraws = g_emitDrawCalls;
+    _prevFrameFlushQueues = g_flushQueueCalls;
     if (_devDumpingGameplay)
     {
         _devDumpingGameplay = false;
         _devGameplayDumped = true;
+    }
+    if (_devDumpingUI)
+    {
+        _devDumpingUI = false;
+        _devUIDumped = true;
     }
     g_emitDrawCalls = 0;
     g_flushQueueCalls = 0;

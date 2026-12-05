@@ -217,6 +217,12 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
         if (ShouldDevDumpFrame())
         {
             static std::unordered_set<uint64_t> s_seenFQ;
+            static bool s_clearedForUI = false;
+            if (_devDumpingUI && !s_clearedForUI)
+            {
+                s_seenFQ.clear();
+                s_clearedForUI = true;
+            }
             const uint32_t tid = triq._texture ? triq._texture->_surface.GetCreationID() : 0;
             const uint64_t sig = (static_cast<uint64_t>(tid) << 24) ^
                                  (static_cast<uint64_t>(key.desc.shader) << 16) ^
