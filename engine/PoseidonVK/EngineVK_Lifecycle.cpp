@@ -45,18 +45,19 @@ static void VkBootLog(const char* msg)
 }
 bool EngineVK::ShouldDevDumpFrame() const
 {
-    return AppConfig::Instance().DevMode() && (_frameCounter == 30 || _frameCounter == 450);
+    return AppConfig::Instance().DevMode() && (_frameCounter == 30 || _devDumpingGameplay);
 }
 
 void EngineVK::DevDumpLine(const char* line)
 {
     static int s_lines30 = 0;
-    static int s_lines450 = 0;
-    int& count = (_frameCounter == 30) ? s_lines30 : s_lines450;
-    if (count >= 40)
+    static int s_linesGameplay = 0;
+    int& count = _devDumpingGameplay ? s_linesGameplay : s_lines30;
+    const int limit = _devDumpingGameplay ? 60 : 35;
+    if (count >= limit)
         return;
     if (count == 0)
-        VkBootLog(_frameCounter == 30 ? "=== VK Frame 30 Draw Dump ===" : "=== VK Frame 450 Draw Dump ===");
+        VkBootLog(_devDumpingGameplay ? "=== VK Gameplay Draw Dump ===" : "=== VK Frame 30 Draw Dump ===");
     ++count;
     VkBootLog(line);
 }

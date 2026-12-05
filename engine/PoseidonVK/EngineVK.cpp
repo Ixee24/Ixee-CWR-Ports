@@ -122,6 +122,8 @@ void EngineVK::InitDraw(bool clear, PackedColor color)
     _imagesInFlight[_currentImageIndex] = _inFlightFences[_currentFrame];
     vkResetFences(_device, 1, &_inFlightFences[_currentFrame]);
     _dynMeshVboOffset = 0;
+    if (!_devGameplayDumped && _prevFrameEmitDraws > 500)
+        _devDumpingGameplay = true;
 
     VkCommandBuffer cb = _commandBuffers[_currentFrame];
     vkResetCommandBuffer(cb, 0);
@@ -213,6 +215,12 @@ void EngineVK::NextFrame()
     vkQueuePresentKHR(_presentQueue, &presentInfo);
 
     LOG_INFO(Graphics, "VK Frame summary: EmitDraw = {}, FlushQueue = {}", g_emitDrawCalls, g_flushQueueCalls);
+    _prevFrameEmitDraws = g_emitDrawCalls;
+    if (_devDumpingGameplay)
+    {
+        _devDumpingGameplay = false;
+        _devGameplayDumped = true;
+    }
     g_emitDrawCalls = 0;
     g_flushQueueCalls = 0;
 
@@ -338,7 +346,7 @@ RString EngineVK::GetDebugName() const
 
 RString EngineVK::GetRendererName() const
 {
-    return "Vulkan Stub Renderer";
+    return "Vulkan 1.1+ (PoseidonVK)";
 }
 
 bool EngineVK::GetTL() const

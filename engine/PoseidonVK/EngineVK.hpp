@@ -327,6 +327,9 @@ protected:
     bool AllocateDynamicMeshVertices(int vertexCount, VkBuffer& outBuffer, VkDeviceSize& outOffset, void*& outMapped);
     void FlushDynamicMeshVertices(VkDeviceSize offset, VkDeviceSize size);
     int CurrentFrame() const { return _currentFrame; }
+    bool _devGameplayDumped = false;
+    bool _devDumpingGameplay = false;
+    int _prevFrameEmitDraws = 0;
     bool ShouldDevDumpFrame() const;
     void DevDumpLine(const char* line);
 
