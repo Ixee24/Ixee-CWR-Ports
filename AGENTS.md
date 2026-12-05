@@ -4,31 +4,39 @@ Project guide for AI agents and contributors working on **Ixee-CWR-Ports** (`por
 
 ## 1. Repository & Branches
 
-- **`origin`**: `git@github.com:Ixee24/Ixee-CWR-Ports.git`
-  - Default branch: **`port/android-arm64`** (there is no `main` branch on `origin`).
-- **`upstream`**: `https://github.com/BohemiaInteractive/CWR.git` (`upstream/main`)
-  - `port/android-arm64` currently tracks upstream CWR `3.05` plus the Android port layer.
+- **`origin`**: `git@github.com:Ixee24/Ixee-CWR-Ports.git` (default branch: **`port/android-arm64`**; there is no `main` branch on `origin`).
+- **`upstream`**: `https://github.com/BohemiaInteractive/CWR.git` (`upstream/main`) — `port/android-arm64` tracks upstream CWR `3.05` plus the Android port layer.
 - Always work on `port/android-arm64` unless explicitly asked to create a separate branch.
 
 ## 2. Build & Verification
 
-- **No local Android NDK / vcpkg / Gradle toolchain is installed on this host.** Do not waste time trying to run `gradle` or Android NDK builds locally.
+- **No local Android toolchain:** Android NDK, vcpkg, and Gradle are not installed on this host. Do not attempt local Android builds.
 - **Pre-commit check (mandatory):** Run before every commit/push:
   ```bash
   python3 scripts/check_android_port.py
   ```
-- **CI verification:** All Android builds run on GitHub Actions via `.github/workflows/android-build.yml` (`Android CI`).
-  - Use `gh run list -R Ixee24/Ixee-CWR-Ports`, `gh run watch <id> -R Ixee24/Ixee-CWR-Ports --exit-status`, and `gh run view <id> -R Ixee24/Ixee-CWR-Ports --log` to inspect CI status and logs.
-  - CI builds only the `PoseidonGame` CMake target (`targets "PoseidonGame"` in `android/app/build.gradle`) with `ccache`.
-  - CI restores a persistent debug keystore from GitHub Secret `ANDROID_DEBUG_KEYSTORE_B64` so `app-debug.apk` keeps the exact same signing certificate across builds (required for in-place Android updates).
-  - Successful pushes to `port/android-arm64` publish `app-debug.apk` to the `android-latest` GitHub Release (`prerelease: false`, `make_latest: true`).
+- **CI verification:** All Android builds run via `.github/workflows/android-build.yml` (`Android CI`), building `PoseidonGame` (`targets "PoseidonGame"` in `android/app/build.gradle`) with `ccache` and publishing `app-debug.apk` to the `android-latest` GitHub Release (`prerelease: false`, `make_latest: true`).
+  - Inspect runs with `gh run list -R Ixee24/Ixee-CWR-Ports`, `gh run watch <id> -R Ixee24/Ixee-CWR-Ports --exit-status`, and `gh run view <id> -R Ixee24/Ixee-CWR-Ports --log`.
 
-## 3. Git & Commit Hygiene
+## 3. Git, Cadence & Code Quality Rules
 
-- **No micro-commits.** Batch related fixes, refactors, and docs into cohesive, well-scoped commits so git history stays clean and readable.
-- **Keep `scripts/check_android_port.py` passing** on every commit.
+- **Monolithic, cohesive commits:** Avoid micro-commits. Batch related fixes, refactors, and docs into cohesive, well-scoped commits so git history stays clean like a human-maintained repository.
+- **Burst workflow:** Work in focused, verifiable bursts — implement a coherent slice, run the pre-commit check, push and verify via CI logs, then move to the next slice.
+- **Clean, bugless builds:**
+  - Fix root causes (lifecycles, state invalidation, JNI/thread safety, edge cases) rather than masking symptoms.
+  - Introduce zero new compiler/linker warnings in touched files; inspect CI build logs after every push.
+- **Formatting & human-readable code:** Follow `.clang-format` and `.clang-tidy` (`PoseidonGLES32` targets `CXX_STANDARD 20`). Use clear names, concise docstrings on new functions/classes, and comments explaining the non-obvious *why* (not the *what*); preserve existing unrelated comments and docstrings.
+- **Anti-slop & strict accuracy:**
+  - Do not duplicate logic, add speculative abstractions, or leave dead/unused code.
+  - Keep functions small and single-purpose with shallow nesting and early returns.
+  - Never claim local NDK/Gradle builds passed or extrapolate unprinted CI/test results; only state file paths, symbols, and CI outcomes you directly observed.
 
-## 4. Key Architecture & File Map
+## 4. Current Plans & Priorities
+
+1. **GLES32 performance profiling (active):** Use `--dev` (`PERF:` frame breakdown exported via Launcher `Export .txt`) on target Android devices (e.g., Snapdragon 8s Gen 4) to isolate CPU vs GPU/driver bottlenecks in map/gameplay rendering.
+2. **Vulkan (`PoseidonVK`) investigation (planned):** Evaluate completing/restoring a Vulkan backend after GLES32 profiling clarifies how much overhead is GLES driver vs engine-side.
+
+## 5. Key Architecture & File Map
 
 | Area | Path(s) | Notes |
 | --- | --- | --- |
@@ -40,9 +48,8 @@ Project guide for AI agents and contributors working on **Ixee-CWR-Ports** (`por
 | Touch input | `engine/Poseidon/Input/AndroidTouch.hpp` | Shared virtual button definitions & touch state |
 | Port consistency check | `scripts/check_android_port.py` | Validates Android port invariants before push |
 
-## 5. Known Pitfalls & Rules
+## 6. Known Pitfalls & Rules
 
-1. **Signing consistency:** Never alter `signingConfigs.debug` in `android/app/build.gradle` or overwrite `ANDROID_DEBUG_KEYSTORE_B64` unless intentionally rotating keys (rotating breaks in-place APK upgrades on user devices).
+1. **Signing consistency:** CI restores the persistent debug keystore from `ANDROID_DEBUG_KEYSTORE_B64`. Never alter `signingConfigs.debug` in `android/app/build.gradle` or overwrite that secret unless intentionally rotating keys (rotating breaks in-place APK updates).
 2. **Case sensitivity:** Original CWR Windows assets use mixed casing (e.g. `Fonts/` vs `fonts/`). Keep case-fallback logic intact when touching file/font/texture loaders.
-3. **GLES32 / Android rendering:** Android uses `PoseidonGLES32` (`engine/PoseidonGLES32/`), compiled with `CXX_STANDARD 20`. Be careful with `InvalidatePipelineCache()`, UBO/state caching, and offscreen FBO usage on mobile GPUs.
-4. **Performance diagnostics:** Launching with `--dev` enables `PERF:` frame breakdown logging, which users can export directly from the launcher via `Export .txt`.
+3. **GLES32 state & offscreen rendering:** Be careful with `InvalidatePipelineCache()`, UBO/state caching, and offscreen FBO usage on mobile GPUs in `engine/PoseidonGLES32/`.
