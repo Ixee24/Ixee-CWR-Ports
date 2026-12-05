@@ -20,11 +20,12 @@
     {
       "name": "sdl3",
       "default-features": false,
-      "features": ["x11", "wayland", "ibus", "dbus"],
+      "features": ["x11", "wayland", "ibus", "dbus", "vulkan"],
       "platform": "linux"
     },
     {
       "name": "sdl3",
+      "features": ["vulkan"],
       "platform": "!linux"
     },
     "openal-soft",
