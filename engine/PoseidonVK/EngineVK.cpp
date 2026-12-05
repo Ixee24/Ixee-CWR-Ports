@@ -88,7 +88,6 @@ void EngineVK::InitDraw(bool clear, PackedColor color)
     if (_frameOpen || !_vkReady) return;
 
     vkWaitForFences(_device, 1, &_inFlightFences[_currentFrame], VK_TRUE, UINT64_MAX);
-    vkResetFences(_device, 1, &_inFlightFences[_currentFrame]);
 
     _queueNo._firstVertex = true;
     _queueNo._firstIndex = true;
@@ -114,10 +113,14 @@ void EngineVK::InitDraw(bool clear, PackedColor color)
     // With more swapchain images than frames in flight, the acquired image may
     // still be in use by another in-flight frame (they share one depth buffer).
     // Wait on the fence of whichever frame last rendered to this image before
-    // reusing it. Without this the two frames race and the image flickers.
-    if (_imagesInFlight[_currentImageIndex] != VK_NULL_HANDLE)
+    // reusing it, and reset our frame fence only after all waits succeed.
+    if (_imagesInFlight[_currentImageIndex] != VK_NULL_HANDLE &&
+        _imagesInFlight[_currentImageIndex] != _inFlightFences[_currentFrame])
+    {
         vkWaitForFences(_device, 1, &_imagesInFlight[_currentImageIndex], VK_TRUE, UINT64_MAX);
+    }
     _imagesInFlight[_currentImageIndex] = _inFlightFences[_currentFrame];
+    vkResetFences(_device, 1, &_inFlightFences[_currentFrame]);
 
     VkCommandBuffer cb = _commandBuffers[_currentFrame];
     vkResetCommandBuffer(cb, 0);
