@@ -279,7 +279,7 @@ void EngineVK::FlushAndFreeQueue(QueueVK& queue, int index)
 
 int EngineVK::AllocateQueue(QueueVK& queue, TextureVK* tex, int level, int spec)
 {
-    bool alpha = (tex != nullptr && tex->IsTransparent()) || !_enableReorder;
+    bool alpha = (tex != nullptr && tex->IsAlpha()) || !_enableReorder;
     int minI = 0;
     int maxI = MaxTriQueues - 1;
     if (alpha)

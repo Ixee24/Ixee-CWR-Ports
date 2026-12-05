@@ -161,7 +161,7 @@ class TextureVK : public Texture
     const Poseidon::AbstractMipmapLevel& AMipmap(int level) const override;
     void ASetNMipmaps(int n) override { _nMipmaps = n; }
     Poseidon::Color GetPixel(int level, float u, float v) const override;
-    bool IsTransparent() const override { return false; }
+    bool IsTransparent() const override { return _src && _src->IsTransparent(); }
     Poseidon::Color GetColor() override { return Poseidon::Color(0); }
     Poseidon::AlphaStats::Kind GetAlphaClass() override;
 

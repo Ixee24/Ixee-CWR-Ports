@@ -401,7 +401,7 @@ protected:
     QueueVK _queueNo;
     std::vector<TLVertex> _vboMirror;
     int _vboUploadedVerts = 0;
-    bool _enableReorder = true;
+    bool _enableReorder = false;
     int _dbgQueueFanCalls = 0;
     int _dbgTotalFanTris = 0;
     int _dbgAddVerticesCalls = 0;
