@@ -1191,7 +1191,7 @@ void InputSubsystem::ResetCategoryDefaults(ControlsCategory cat)
             std::vector<InputBinding> preservedGamepad;
             for (const InputBinding& b : profile.GetBindingEntries(static_cast<UserAction>(idx)))
             {
-                if (GamepadConfig::IsGamepadCode(b.code.ToLegacy()))
+                if (GamepadConfig::IsGamepadCode(b.code.toLegacy()))
                     preservedGamepad.push_back(b);
             }
             profile.ClearBindings(static_cast<UserAction>(idx));
@@ -1205,7 +1205,7 @@ void InputSubsystem::ResetCategoryDefaults(ControlsCategory cat)
 
 void InputSubsystem::ResetAllDefaults()
 {
-    contextControls.LoadDefaults();
+    LoadDefaultProfiles();
 }
 
 UserActionDesc* InputSubsystem::GetUserActionDesc()
