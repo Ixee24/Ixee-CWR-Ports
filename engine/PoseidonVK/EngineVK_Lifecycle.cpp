@@ -645,16 +645,25 @@ void EngineVK::InitVulkan()
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
         LOG_ERROR(Graphics, "PoseidonVK: SDL_Init failed: {}", SDL_GetError());
-        VkBootLog("PoseidonVK: SDL_Init failed");
+        VkBootLog((std::string("PoseidonVK: SDL_Init failed: ") + SDL_GetError()).c_str());
         return;
     }
 
+    if (!SDL_Vulkan_LoadLibrary(nullptr))
+    {
+        LOG_ERROR(Graphics, "PoseidonVK: SDL_Vulkan_LoadLibrary failed: {}", SDL_GetError());
+        VkBootLog((std::string("PoseidonVK: SDL_Vulkan_LoadLibrary failed: ") + SDL_GetError()).c_str());
+        return;
+    }
+
+    const int winW = (_w > 0) ? _w : 1280;
+    const int winH = (_h > 0) ? _h : 720;
     Uint32 flags = SDL_WINDOW_VULKAN | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE;
-    _sdlWindow = SDL_CreateWindow("Poseidon [Vulkan]", _w, _h, flags);
+    _sdlWindow = SDL_CreateWindow("Poseidon [Vulkan]", winW, winH, flags);
     if (!_sdlWindow)
     {
         LOG_ERROR(Graphics, "PoseidonVK: SDL_CreateWindow failed: {}", SDL_GetError());
-        VkBootLog("PoseidonVK: SDL_CreateWindow(SDL_WINDOW_VULKAN) failed");
+        VkBootLog((std::string("PoseidonVK: SDL_CreateWindow(SDL_WINDOW_VULKAN) failed: ") + SDL_GetError()).c_str());
         return;
     }
 
