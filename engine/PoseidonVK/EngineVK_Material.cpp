@@ -120,7 +120,11 @@ void EngineVK::SetMaterial(const TLMaterial& mat, const LightList& lights, const
 
 void EngineVK::EnableSunLight(bool enable)
 {
-    // no-op for vulkan phase 3 right now
+    if (_sunEnabled == enable)
+        return;
+    _sunEnabled = enable;
+    _frameState.sunEnabled = enable;
+    _vsConstants.sunEn[0] = enable ? 1.0f : 0.0f;
 }
 
 } // namespace poseidon

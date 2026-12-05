@@ -343,7 +343,7 @@ protected:
     FrameState BuildFrameState(Camera* camera, LightSun* sun, int bias, const Color& fogColor, bool sunEnabled);
     PassState BuildPassState(const FrameState& frame, PassId passId);
 
-    bool _sunEnabled = false;
+    bool _sunEnabled = true;
     int _instCount = 0;
     bool _instImpure = false;
     DrawItem _currentDrawItem = {};

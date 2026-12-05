@@ -96,7 +96,7 @@ static VkFormat ResolveNativeVkFormat(PacFormat dFormat)
     if (dFormat == PacFormat::PacRGB565)
         return VK_FORMAT_R5G6B5_UNORM_PACK16;
     if (dFormat == PacFormat::PacARGB4444)
-        return VK_FORMAT_B4G4R4A4_UNORM_PACK16;
+        return VK_FORMAT_R8G8B8A8_UNORM; // Vulkan has no standard A4R4G4B4; decoded to RGBA8.
     if (dFormat == PacFormat::PacAI88)
         return VK_FORMAT_R8G8_UNORM;
     return VK_FORMAT_B8G8R8A8_UNORM; // PacARGB8888
@@ -164,9 +164,9 @@ void TextureVK::InitDesc(TextureDescVK& desc, int levelMin, bool enableDXT)
     else
     {
         const VkFormat nativeFmt = ResolveNativeVkFormat(dFormat);
-        const bool isPacked16 = (dFormat == PacFormat::PacARGB1555 || dFormat == PacFormat::PacRGB565 ||
-                                 dFormat == PacFormat::PacARGB4444);
-        if (isPacked16 && engine && !IsVkFormatSampledSupported(engine->_physicalDevice, nativeFmt))
+        const bool isPacked16 = (dFormat == PacFormat::PacARGB1555 || dFormat == PacFormat::PacRGB565);
+        if (dFormat == PacFormat::PacARGB4444 ||
+            (isPacked16 && engine && !IsVkFormatSampledSupported(engine->_physicalDevice, nativeFmt)))
             desc.format = VK_FORMAT_R8G8B8A8_UNORM;
         else
             desc.format = nativeFmt;
@@ -225,10 +225,10 @@ int TextureVK::UploadToGPU(SurfaceInfoVK& surface, int levelMin)
     PacFormat sharedFmt = _mipmaps[levelMin].DstFormat();
     const bool decodeDXT = (sharedFmt >= PacFormat::PacDXT1 && sharedFmt <= PacFormat::PacDXT5) &&
                            (!engine || !engine->SupportsBC());
-    const bool isPacked16 = (sharedFmt == PacFormat::PacARGB1555 || sharedFmt == PacFormat::PacRGB565 ||
-                             sharedFmt == PacFormat::PacARGB4444);
-    const bool decode16ToRGBA = isPacked16 && engine &&
-                                !IsVkFormatSampledSupported(engine->_physicalDevice, ResolveNativeVkFormat(sharedFmt));
+    const bool isPacked16 = (sharedFmt == PacFormat::PacARGB1555 || sharedFmt == PacFormat::PacRGB565);
+    const bool decode16ToRGBA = (sharedFmt == PacFormat::PacARGB4444) ||
+                                (isPacked16 && engine &&
+                                 !IsVkFormatSampledSupported(engine->_physicalDevice, ResolveNativeVkFormat(sharedFmt)));
 
     int totalSize = 0;
     if (decodeDXT || decode16ToRGBA)
