@@ -448,11 +448,21 @@ class EngineGLES32 : public Engine
 
     QueueGLES32 _queueNo;
 
-    // deferred vertex buffer mirror.
-    // accumulates cpu-side vertex writes and flushes them to the gpu buffer in large blocks before drawing.
-    // reduces driver overhead from submitting thousands of individual primitives.
+    // deferred vertex/index mirrors and draw batch.
+    // accumulates cpu-side 2D writes and submits them with one orphan+upload per buffer per batch,
+    // avoiding per-draw buffer ghosting and driver map/unmap bugs on mobile GPUs.
+    struct Pending2DDraw
+    {
+        TextureGLES32* texture;
+        int level;
+        int special;
+        Poseidon::PassId passId;
+        int indexOffset;
+        int indexCount;
+    };
     std::vector<TLVertex> _vboMirror;
-    int _vboUploadedVerts = 0;
+    std::vector<WORD> _iboMirror;
+    std::vector<Pending2DDraw> _pending2DDraws;
 
     float _gamma;
 
@@ -694,8 +704,9 @@ class EngineGLES32 : public Engine
     int AllocateQueue(QueueGLES32& queue, TextureGLES32* tex, int level, int spec);
     void FreeQueue(QueueGLES32& queue, int index);
     void FreeAllQueues(QueueGLES32& queue);
-    void FlushAndFreeAllQueues(QueueGLES32& queue, bool nonEmptyOnly = false);
+    void FlushAndFreeAllQueues(QueueGLES32& queue, bool nonEmptyOnly = false, bool submitToGL = true);
     void FlushAllQueues(QueueGLES32& queue, int skip = -1);
+    void SubmitPending2DBatch();
 
     void CloseAllQueues(QueueGLES32& queue);
 
@@ -789,7 +800,6 @@ class EngineGLES32 : public Engine
 
     void DiscardVB();
     void AddVertices(const TLVertex* v, int n);
-    void UploadPendingVertices(); // commits the deferred cpu vertex mirror to driver memory.
 
   public:
     bool IsIn3DPass() const { return _activePassId != Poseidon::PassId::ScreenSpace; }
