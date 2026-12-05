@@ -106,9 +106,28 @@ bool EngineVK::CreateVkInstance()
 
     uint32_t sdlExtCount = 0;
     const char* const* sdlExts = SDL_Vulkan_GetInstanceExtensions(&sdlExtCount);
+    if (!sdlExts || sdlExtCount == 0)
+    {
+        LOG_ERROR(Graphics, "PoseidonVK: SDL_Vulkan_GetInstanceExtensions failed: {}", SDL_GetError());
+        return false;
+    }
 
     std::vector<const char*> extensions(sdlExts, sdlExts + sdlExtCount);
-    extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+
+    uint32_t availExtCount = 0;
+    vkEnumerateInstanceExtensionProperties(nullptr, &availExtCount, nullptr);
+    std::vector<VkExtensionProperties> availExts(availExtCount);
+    vkEnumerateInstanceExtensionProperties(nullptr, &availExtCount, availExts.data());
+    bool hasDebugUtils = false;
+    for (const auto& e : availExts)
+    {
+        if (strcmp(e.extensionName, VK_EXT_DEBUG_UTILS_EXTENSION_NAME) == 0)
+        {
+            extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+            hasDebugUtils = true;
+            break;
+        }
+    }
 
     std::vector<const char*> layers;
     uint32_t layerCount = 0;
@@ -138,19 +157,22 @@ bool EngineVK::CreateVkInstance()
         return false;
     }
 
-    auto createMessenger = (PFN_vkCreateDebugUtilsMessengerEXT)
-        vkGetInstanceProcAddr(_instance, "vkCreateDebugUtilsMessengerEXT");
-    if (createMessenger)
+    if (hasDebugUtils)
     {
-        VkDebugUtilsMessengerCreateInfoEXT dci{};
-        dci.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
-        dci.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT
-                            | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
-        dci.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT
-                        | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT
-                        | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
-        dci.pfnUserCallback = VkDebugCallback;
-        createMessenger(_instance, &dci, nullptr, &_debugMessenger);
+        auto createMessenger = (PFN_vkCreateDebugUtilsMessengerEXT)
+            vkGetInstanceProcAddr(_instance, "vkCreateDebugUtilsMessengerEXT");
+        if (createMessenger)
+        {
+            VkDebugUtilsMessengerCreateInfoEXT dci{};
+            dci.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
+            dci.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT
+                                | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
+            dci.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT
+                            | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT
+                            | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
+            dci.pfnUserCallback = VkDebugCallback;
+            createMessenger(_instance, &dci, nullptr, &_debugMessenger);
+        }
     }
 
     LOG_INFO(Graphics, "PoseidonVK: Vulkan instance created ({} extensions, {} layers)",
@@ -325,7 +347,9 @@ bool EngineVK::CreateSwapchain()
     sci.imageColorSpace = fmt.colorSpace;
     sci.imageExtent = extent;
     sci.imageArrayLayers = 1;
-    sci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    sci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    if (ss.caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)
+        sci.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 
     uint32_t familyIndices[] = { (uint32_t)_queueFamilyIndices[0], (uint32_t)_queueFamilyIndices[1] };
     if (_queueFamilyIndices[0] != _queueFamilyIndices[1])
@@ -340,7 +364,22 @@ bool EngineVK::CreateSwapchain()
     }
 
     sci.preTransform = ss.caps.currentTransform;
-    sci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    VkCompositeAlphaFlagBitsKHR compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    const VkCompositeAlphaFlagBitsKHR alphaCandidates[] = {
+        VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+        VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
+        VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
+        VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,
+    };
+    for (VkCompositeAlphaFlagBitsKHR candidate : alphaCandidates)
+    {
+        if (ss.caps.supportedCompositeAlpha & candidate)
+        {
+            compositeAlpha = candidate;
+            break;
+        }
+    }
+    sci.compositeAlpha = compositeAlpha;
     sci.presentMode = mode;
     sci.clipped = VK_TRUE;
     sci.oldSwapchain = VK_NULL_HANDLE;
