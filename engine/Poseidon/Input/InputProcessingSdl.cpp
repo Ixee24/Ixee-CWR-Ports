@@ -83,6 +83,8 @@ namespace
 constexpr int kMaxPendingTapReleases = 8;
 SDL_Scancode sPendingTapReleases[kMaxPendingTapReleases] = {};
 int sPendingTapReleaseCount = 0;
+SDL_Scancode sFollowupTapKey = SDL_SCANCODE_UNKNOWN;
+int sFollowupTapDelay = 0;
 
 /// Buffers a key press now and releases it on the next ProcessJoystick_SDL frame so
 /// GInput.keyboard.Update() always sees a full-frame press instead of a 0-ms same-tick tap.
@@ -96,14 +98,30 @@ void TapKey(SDL_Scancode sc)
         SDLInput_BufferKeyEvent(sc, false, ts + 1);
 }
 
+void QueueFollowupTap(SDL_Scancode sc, int delayFrames = 2)
+{
+    sFollowupTapKey = sc;
+    sFollowupTapDelay = delayFrames;
+}
+
 void FlushPendingTapReleases()
 {
-    if (sPendingTapReleaseCount == 0)
-        return;
-    const DWORD ts = GlobalTickCount();
-    for (int i = 0; i < sPendingTapReleaseCount; ++i)
-        SDLInput_BufferKeyEvent(sPendingTapReleases[i], false, ts);
-    sPendingTapReleaseCount = 0;
+    if (sPendingTapReleaseCount > 0)
+    {
+        const DWORD ts = GlobalTickCount();
+        for (int i = 0; i < sPendingTapReleaseCount; ++i)
+            SDLInput_BufferKeyEvent(sPendingTapReleases[i], false, ts);
+        sPendingTapReleaseCount = 0;
+    }
+    if (sFollowupTapKey != SDL_SCANCODE_UNKNOWN)
+    {
+        if (--sFollowupTapDelay <= 0)
+        {
+            SDL_Scancode sc = sFollowupTapKey;
+            sFollowupTapKey = SDL_SCANCODE_UNKNOWN;
+            TapKey(sc);
+        }
+    }
 }
 } // namespace
 
@@ -934,12 +952,18 @@ void ProcessJoystick_SDL()
         }
         sLtPrev = ltDown;
 
-        // B: Tap = toggle Crouch/Stand (Z/Q); Hold = Prone (Z) or Stand (Q if prone)
+        // B: Tap = Crouch/Stand (Stand->Crouch via Z+Q, Crouch->Stand via Q, Prone->Crouch via Q);
+        //    Hold = Prone (Z) or Stand (Q+Q if prone).
         static bool sBPrev = false;
         static bool sBHoldFired = false;
         static bool sAssumedProne = false;
         static bool sAssumedCrouch = false;
         static Uint64 sBDownMs = 0;
+        if (!inGameplay)
+        {
+            sAssumedProne = false;
+            sAssumedCrouch = false;
+        }
         const bool bDown = inGameplay && sGamepad && !lbHeld && !rbHeld &&
                            SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_EAST) != 0;
         if (bDown && !sBPrev)
@@ -950,31 +974,39 @@ void ProcessJoystick_SDL()
         if (bDown && !sBHoldFired && (nowMs - sBDownMs >= 280))
         {
             sBHoldFired = true;
-            const SDL_Scancode sc = sAssumedProne ? SDL_SCANCODE_Q : SDL_SCANCODE_Z;
-            sAssumedProne = !sAssumedProne;
-            sAssumedCrouch = false;
-            TapKey(sc);
-        }
-        if (!bDown && sBPrev && !sBHoldFired && inGameplay)
-        {
-            SDL_Scancode sc = SDL_SCANCODE_Z;
             if (sAssumedProne)
             {
-                sc = SDL_SCANCODE_Q;
                 sAssumedProne = false;
-                sAssumedCrouch = true;
-            }
-            else if (sAssumedCrouch)
-            {
-                sc = SDL_SCANCODE_Q;
                 sAssumedCrouch = false;
+                TapKey(SDL_SCANCODE_Q);
+                QueueFollowupTap(SDL_SCANCODE_Q);
             }
             else
             {
-                sc = SDL_SCANCODE_Z;
-                sAssumedCrouch = true;
+                sAssumedProne = true;
+                sAssumedCrouch = false;
+                TapKey(SDL_SCANCODE_Z);
             }
-            TapKey(sc);
+        }
+        if (!bDown && sBPrev && !sBHoldFired && inGameplay)
+        {
+            if (sAssumedProne)
+            {
+                sAssumedProne = false;
+                sAssumedCrouch = true;
+                TapKey(SDL_SCANCODE_Q);
+            }
+            else if (sAssumedCrouch)
+            {
+                sAssumedCrouch = false;
+                TapKey(SDL_SCANCODE_Q);
+            }
+            else
+            {
+                sAssumedCrouch = true;
+                TapKey(SDL_SCANCODE_Z);
+                QueueFollowupTap(SDL_SCANCODE_Q);
+            }
         }
         sBPrev = bDown;
 
