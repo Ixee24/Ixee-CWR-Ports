@@ -130,7 +130,6 @@ void ApplyCombatGamepadDefaults(InputProfile& profile)
     BindButton(profile, UAReloadMagazine, kGamepadButtonX);
     BindButton(profile, UAToggleWeapons, kGamepadButtonY);
     BindButton(profile, UATurbo, kGamepadButtonLeftStick);
-    BindButton(profile, UALookCenter, kGamepadButtonRightStick);
 }
 
 void ApplyInfantryGamepadDefaults(InputProfile& profile)

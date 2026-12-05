@@ -923,11 +923,16 @@ void ProcessJoystick_SDL()
             }
         }
 
-        // LT: Tap (<220ms) = ADS toggle (V); Hold (>=220ms) = Zoom In (KP_PLUS)
+        // LT (Infantry only): Tap (<220ms) = ADS/Optics (V); Hold (>=220ms) = Zoom In (KP_PLUS).
+        // R3 (Right Stick click): In Infantry, Hold = Secondary Zoom; in Vehicles/Spectator,
+        // Tap (<220ms) = Optics/Viewport (V) and Hold (>=220ms) = Zoom In (KP_PLUS), keeping LT free for brake/reverse.
+        const InputContext inputCtx = InputSubsystem::Instance().GetContext();
+        const bool ltZoomAllowed = inGameplay && (inputCtx == InputContext::Infantry);
         static bool sLtPrev = false;
         static bool sLtZoomActive = false;
+        static bool sZoomKeyHeld = false;
         static Uint64 sLtDownMs = 0;
-        const bool ltDown = inGameplay && sGamepad && lt > dzTrigger;
+        const bool ltDown = ltZoomAllowed && sGamepad && lt > dzTrigger;
         if (ltDown && !sLtPrev)
         {
             sLtDownMs = nowMs;
@@ -936,21 +941,56 @@ void ProcessJoystick_SDL()
         if (ltDown && !sLtZoomActive && (nowMs - sLtDownMs >= 220))
         {
             sLtZoomActive = true;
-            SDLInput_BufferKeyEvent(SDL_SCANCODE_KP_PLUS, true, ts);
         }
         if (!ltDown && sLtPrev)
         {
             if (sLtZoomActive)
             {
-                SDLInput_BufferKeyEvent(SDL_SCANCODE_KP_PLUS, false, ts);
                 sLtZoomActive = false;
             }
-            else if (inGameplay)
+            else if (ltZoomAllowed)
             {
                 TapKey(SDL_SCANCODE_V);
             }
         }
         sLtPrev = ltDown;
+
+        static bool sR3Prev = false;
+        static bool sR3ZoomActive = false;
+        static Uint64 sR3DownMs = 0;
+        const bool r3Down = inGameplay && sGamepad && !lbHeld && !rbHeld &&
+                            SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_RIGHT_STICK) != 0;
+        if (inputCtx == InputContext::Infantry)
+        {
+            sR3ZoomActive = r3Down;
+        }
+        else
+        {
+            if (r3Down && !sR3Prev)
+            {
+                sR3DownMs = nowMs;
+                sR3ZoomActive = false;
+            }
+            if (r3Down && !sR3ZoomActive && (nowMs - sR3DownMs >= 220))
+            {
+                sR3ZoomActive = true;
+            }
+            if (!r3Down && sR3Prev)
+            {
+                if (sR3ZoomActive)
+                    sR3ZoomActive = false;
+                else if (inGameplay)
+                    TapKey(SDL_SCANCODE_V);
+            }
+        }
+        sR3Prev = r3Down;
+
+        const bool wantZoom = sLtZoomActive || sR3ZoomActive;
+        if (wantZoom != sZoomKeyHeld)
+        {
+            sZoomKeyHeld = wantZoom;
+            SDLInput_BufferKeyEvent(SDL_SCANCODE_KP_PLUS, sZoomKeyHeld, ts);
+        }
 
         // B: Tap = Crouch/Stand (Stand->Crouch via Z+Q, Crouch->Stand via Q, Prone->Crouch via Q);
         //    Hold = Prone (Z) or Stand (Q+Q if prone).

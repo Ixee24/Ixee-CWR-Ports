@@ -74,6 +74,13 @@ jobs:
           gradle assembleDebug
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA-256|Signer"
 
+      - name: Upload Vulkan APK Artifact
+        uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/port/poseidonvk'
+        with:
+          name: poseidonvk-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Refresh android-latest tag & release date
         if: github.event_name == 'push' && github.ref == 'refs/heads/port/android-arm64'
         env:

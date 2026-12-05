@@ -3,6 +3,8 @@
 #include <PoseidonVK/EngineVK.hpp>
 #include <Poseidon/Core/Application.hpp>
 #include <Poseidon/Graphics/Core/MipmapLayout.hpp>
+#include "../../../thirdparty/bcdec.h"
+#include <algorithm>
 #include <vector>
 #include <cstring>
 
@@ -79,11 +81,24 @@ void TextureVK::InitDesc(TextureDescVK& desc, int levelMin, bool enableDXT)
     desc.nMipmaps = _src->GetMipmapCount() - levelMin;
     
     PacFormat dFormat = _mipmaps[levelMin].DstFormat();
-    desc.compressed = enableDXT && (dFormat >= PacFormat::PacDXT1 && dFormat <= PacFormat::PacDXT5);
-    
+    const bool isDXT = (dFormat >= PacFormat::PacDXT1 && dFormat <= PacFormat::PacDXT5);
+    EngineVK* engine = static_cast<EngineVK*>(Poseidon::GEngine);
+    const bool allowBC = enableDXT && (!engine || engine->SupportsBC());
+    desc.compressed = allowBC && isDXT;
+
     if (desc.compressed)
     {
-        desc.format = (dFormat == PacFormat::PacDXT1) ? VK_FORMAT_BC1_RGBA_UNORM_BLOCK : VK_FORMAT_BC3_UNORM_BLOCK;
+        if (dFormat == PacFormat::PacDXT1)
+            desc.format = VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
+        else if (dFormat == PacFormat::PacDXT2 || dFormat == PacFormat::PacDXT3)
+            desc.format = VK_FORMAT_BC2_UNORM_BLOCK;
+        else
+            desc.format = VK_FORMAT_BC3_UNORM_BLOCK;
+    }
+    else if (isDXT)
+    {
+        // Software-decoded via bcdec to RGBA8 when hardware BC compression is unavailable.
+        desc.format = VK_FORMAT_R8G8B8A8_UNORM;
     }
     else
     {
@@ -151,7 +166,20 @@ int TextureVK::UploadToGPU(SurfaceInfoVK& surface, int levelMin)
     VkCommandPool pool = engine->_commandPool;
     VmaAllocator allocator = engine->_vmaAllocator;
 
-    int totalSize = TotalSize(levelMin);
+    PacFormat sharedFmt = _mipmaps[levelMin].DstFormat();
+    const bool decodeDXT = (sharedFmt >= PacFormat::PacDXT1 && sharedFmt <= PacFormat::PacDXT5) &&
+                           (!engine || !engine->SupportsBC());
+
+    int totalSize = 0;
+    if (decodeDXT)
+    {
+        for (int i = levelMin; i < _src->GetMipmapCount(); i++)
+            totalSize += _mipmaps[i]._w * _mipmaps[i]._h * 4;
+    }
+    else
+    {
+        totalSize = TotalSize(levelMin);
+    }
     if (totalSize <= 0)
         return -1;
 
@@ -188,32 +216,75 @@ int TextureVK::UploadToGPU(SurfaceInfoVK& surface, int levelMin)
 
     std::vector<VkBufferImageCopy> bufferCopyRegions;
     VkDeviceSize currentOffset = 0;
-
-    PacFormat sharedFmt = _mipmaps[levelMin].DstFormat();
+    std::vector<uint8_t> dxtScratch;
 
     for (int i = levelMin; i < _src->GetMipmapCount(); i++)
     {
         PacLevelMem& mip = _mipmaps[i];
         int aLevel = i - levelMin;
 
-        PacFormat dstFmt = sharedFmt;
-        const auto layout = Poseidon::render::mipmap::ComputeLayout(dstFmt, mip._w, mip._h);
-        int dataSize = layout.dataSize;
+        const auto layout = Poseidon::render::mipmap::ComputeLayout(sharedFmt, mip._w, mip._h);
+        int uploadSize = decodeDXT ? (mip._w * mip._h * 4) : layout.dataSize;
 
-        int ret = _src->GetMipmapData(mappedData + currentOffset, mip, i);
-        if (_interpolate)
+        if (decodeDXT)
         {
-            PoseidonAssert(_interpolate->_nMipmaps == _nMipmaps);
-            PacLevelMem& imip = _interpolate->_mipmaps[i];
-            
-            std::vector<short> imem(imip._w * imip._h);
-            _interpolate->_src->GetMipmapData(imem.data(), imip, i);
-            mip.Interpolate(mappedData + currentOffset, imem.data(), imip, _iFactor);
+            dxtScratch.resize(layout.dataSize);
+            int ret = _src->GetMipmapData(dxtScratch.data(), mip, i);
+            if (!ret)
+            {
+                std::memset(mappedData + currentOffset, 0, uploadSize);
+                LOG_WARN(Graphics, "VK: Cannot load mipmap {} level {}", static_cast<const char*>(GetName()), i);
+            }
+            else
+            {
+                const int blockW = (mip._w + 3) / 4;
+                const int blockH = (mip._h + 3) / 4;
+                const int blockSize = (sharedFmt == PacFormat::PacDXT1) ? 8 : 16;
+                const uint8_t* src = dxtScratch.data();
+                uint8_t* dstMip = mappedData + currentOffset;
+                const int dstStride = mip._w * 4;
+
+                for (int by = 0; by < blockH; ++by)
+                {
+                    for (int bx = 0; bx < blockW; ++bx)
+                    {
+                        uint8_t rgba[64];
+                        if (sharedFmt == PacFormat::PacDXT1)
+                            bcdec_bc1(src, rgba, 16);
+                        else if (sharedFmt == PacFormat::PacDXT2 || sharedFmt == PacFormat::PacDXT3)
+                            bcdec_bc2(src, rgba, 16);
+                        else
+                            bcdec_bc3(src, rgba, 16);
+                        src += blockSize;
+
+                        const int copyW = std::min(4, mip._w - bx * 4);
+                        const int copyH = std::min(4, mip._h - by * 4);
+                        for (int py = 0; py < copyH; ++py)
+                        {
+                            uint8_t* dstRow = dstMip + (by * 4 + py) * dstStride + (bx * 4) * 4;
+                            std::memcpy(dstRow, &rgba[py * 16], static_cast<size_t>(copyW * 4));
+                        }
+                    }
+                }
+            }
         }
-        if (!ret)
+        else
         {
-            std::memset(mappedData + currentOffset, 0, dataSize);
-            LOG_WARN(Graphics, "VK: Cannot load mipmap {} level {}", static_cast<const char*>(GetName()), i);
+            int ret = _src->GetMipmapData(mappedData + currentOffset, mip, i);
+            if (_interpolate)
+            {
+                PoseidonAssert(_interpolate->_nMipmaps == _nMipmaps);
+                PacLevelMem& imip = _interpolate->_mipmaps[i];
+
+                std::vector<short> imem(imip._w * imip._h);
+                _interpolate->_src->GetMipmapData(imem.data(), imip, i);
+                mip.Interpolate(mappedData + currentOffset, imem.data(), imip, _iFactor);
+            }
+            if (!ret)
+            {
+                std::memset(mappedData + currentOffset, 0, uploadSize);
+                LOG_WARN(Graphics, "VK: Cannot load mipmap {} level {}", static_cast<const char*>(GetName()), i);
+            }
         }
 
         VkBufferImageCopy region{};
@@ -232,7 +303,7 @@ int TextureVK::UploadToGPU(SurfaceInfoVK& surface, int levelMin)
         };
 
         bufferCopyRegions.push_back(region);
-        currentOffset += dataSize;
+        currentOffset += uploadSize;
     }
 
     if (!stagingAllocInfo.pMappedData)

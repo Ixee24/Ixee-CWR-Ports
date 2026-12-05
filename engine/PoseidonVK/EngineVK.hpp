@@ -208,6 +208,8 @@ protected:
     VkInstance _instance = VK_NULL_HANDLE;
     VkPhysicalDevice _physicalDevice = VK_NULL_HANDLE;
     VkDevice _device = VK_NULL_HANDLE;
+    bool _supportsBC = false;
+    bool SupportsBC() const { return _supportsBC; }
     VkQueue _graphicsQueue = VK_NULL_HANDLE;
     VkQueue _presentQueue = VK_NULL_HANDLE;
     VkSurfaceKHR _surface = VK_NULL_HANDLE;

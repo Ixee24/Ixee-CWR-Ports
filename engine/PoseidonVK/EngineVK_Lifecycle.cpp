@@ -240,7 +240,12 @@ bool EngineVK::CreateLogicalDevice()
         queueCis.push_back(qci);
     }
 
+    VkPhysicalDeviceFeatures supportedFeatures{};
+    vkGetPhysicalDeviceFeatures(_physicalDevice, &supportedFeatures);
+    _supportsBC = (supportedFeatures.textureCompressionBC == VK_TRUE);
+
     VkPhysicalDeviceFeatures features{};
+    features.textureCompressionBC = supportedFeatures.textureCompressionBC;
 
     const char* deviceExts[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
 
@@ -261,8 +266,8 @@ bool EngineVK::CreateLogicalDevice()
     vkGetDeviceQueue(_device, (uint32_t)_queueFamilyIndices[0], 0, &_graphicsQueue);
     vkGetDeviceQueue(_device, (uint32_t)_queueFamilyIndices[1], 0, &_presentQueue);
 
-    LOG_INFO(Graphics, "PoseidonVK: logical device created (graphics={}, present={})",
-             _queueFamilyIndices[0], _queueFamilyIndices[1]);
+    LOG_INFO(Graphics, "PoseidonVK: logical device created (graphics={}, present={}, textureCompressionBC={})",
+             _queueFamilyIndices[0], _queueFamilyIndices[1], _supportsBC);
     return true;
 }
 
