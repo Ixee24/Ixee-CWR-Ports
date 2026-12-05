@@ -8,7 +8,9 @@
 #include <Poseidon/Graphics/Rendering/Lighting/Lights.hpp>
 #include <Poseidon/World/Scene/Camera/Camera.hpp>
 #include <climits>
+#include <cstdio>
 #include <cstring>
+#include <unordered_set>
 
 namespace Poseidon
 {
@@ -211,6 +213,30 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
 
         vkCmdDrawIndexed(cb, n, 1, indexOffset, 0, 0);
         ++Poseidon::gPerfDrawCalls;
+
+        if (ShouldDevDumpFrame())
+        {
+            static std::unordered_set<uint64_t> s_seenFQ;
+            const uint32_t tid = triq._texture ? triq._texture->_surface.GetCreationID() : 0;
+            const uint64_t sig = (static_cast<uint64_t>(tid) << 24) ^
+                                 (static_cast<uint64_t>(key.desc.shader) << 16) ^
+                                 (static_cast<uint64_t>(key.desc.blend) << 8) ^
+                                 static_cast<uint64_t>(key.desc.depth);
+            if (s_seenFQ.insert(sig).second)
+            {
+                const char* tName = (triq._texture && triq._texture->GetName())
+                                        ? static_cast<const char*>(triq._texture->GetName())
+                                        : (triq._texture ? "<dyn>" : "<null>");
+                const void* v0 = _activeTexture0 ? static_cast<const void*>(_activeTexture0->GetSurface().GetImageView()) : nullptr;
+                char buf[256];
+                std::snprintf(buf, sizeof(buf),
+                              "[FQ] idx=%d sh=%d bl=%d dp=%d cu=%d pass=%d t0=%u(%s) v0=%p",
+                              n, static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
+                              static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
+                              static_cast<int>(key.desc.pass), tid, tName, v0);
+                DevDumpLine(buf);
+            }
+        }
 
         static int s_debugDraws = 0;
         if (s_debugDraws < 5)

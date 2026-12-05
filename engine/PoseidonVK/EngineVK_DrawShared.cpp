@@ -1,6 +1,10 @@
 #include <PoseidonVK/EngineVK.hpp>
+#include <PoseidonVK/TextureVK.hpp>
+#include <PoseidonVK/VertexBufferVK.hpp>
 #include <Poseidon/Graphics/Rendering/Shape/Shape.hpp>
 #include <Poseidon/Graphics/Rendering/Primitives/Poly.hpp>
+#include <cstdio>
+#include <unordered_set>
 
 inline int FracAlpha(float a)
 {
@@ -341,6 +345,30 @@ void EngineVK::EmitDraw(const render::frame::Draw& d)
     if (vbuf)
     {
         const bool useDyn = (vbuf->_activeFrame == _currentFrame && vbuf->_activeVbo != VK_NULL_HANDLE);
+        if (ShouldDevDumpFrame())
+        {
+            static std::unordered_set<uint64_t> s_seenED;
+            const uint64_t sig = (static_cast<uint64_t>(d.textures[0].id) << 24) ^
+                                 (static_cast<uint64_t>(d.descriptor.shader) << 16) ^
+                                 (static_cast<uint64_t>(d.descriptor.blend) << 8) ^
+                                 (static_cast<uint64_t>(d.descriptor.depth) << 4) ^
+                                 (useDyn ? 1ULL : 0ULL);
+            if (s_seenED.insert(sig).second)
+            {
+                const char* tName = (tex0 && tex0->GetName()) ? static_cast<const char*>(tex0->GetName()) : (tex0 ? "<dyn>" : "<null>");
+                const void* v0 = tex0 ? static_cast<const void*>(tex0->GetSurface().GetImageView()) : nullptr;
+                char buf[256];
+                std::snprintf(buf, sizeof(buf),
+                              "[ED] idx=%u sh=%d bl=%d dp=%d cu=%d pass=%d vf=%d vao=%u dyn=%d t0=%u(%s) v0=%p cc=(%.2f,%.2f,%.2f,%.2f)",
+                              d.indexCount, static_cast<int>(d.descriptor.shader), static_cast<int>(d.descriptor.blend),
+                              static_cast<int>(d.descriptor.depth), static_cast<int>(d.descriptor.cull),
+                              static_cast<int>(d.descriptor.pass), static_cast<int>(key.vertexFormat),
+                              d.mesh.vao, useDyn ? 1 : 0, d.textures[0].id, tName, v0,
+                              _psConstants.constColor[0], _psConstants.constColor[1],
+                              _psConstants.constColor[2], _psConstants.constColor[3]);
+                DevDumpLine(buf);
+            }
+        }
         VkBuffer vertexBuffers[] = {useDyn ? vbuf->_activeVbo : vbuf->_vbo};
         VkDeviceSize offsets[] = {useDyn ? vbuf->_activeVboOffset : 0};
         vkCmdBindVertexBuffers(cb, 0, 1, vertexBuffers, offsets);

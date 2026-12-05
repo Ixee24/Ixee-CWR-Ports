@@ -327,6 +327,8 @@ protected:
     bool AllocateDynamicMeshVertices(int vertexCount, VkBuffer& outBuffer, VkDeviceSize& outOffset, void*& outMapped);
     void FlushDynamicMeshVertices(VkDeviceSize offset, VkDeviceSize size);
     int CurrentFrame() const { return _currentFrame; }
+    bool ShouldDevDumpFrame() const;
+    void DevDumpLine(const char* line);
 
     // Active Pass/Render State
     PassId _activePassId = PassId::ScreenSpace;

@@ -10,6 +10,7 @@
 #include <PoseidonVK/EngineVK.hpp>
 #include <Poseidon/Core/Application.hpp>
 #include <Poseidon/Core/Config/EngineConfig.hpp>
+#include <Poseidon/Foundation/Platform/AppConfig.hpp>
 #include <Poseidon/Graphics/Shared/WindowPlacement.hpp>
 #include <Poseidon/Dev/Debug/DebugOverlay.hpp>
 
@@ -41,8 +42,26 @@ static void VkBootLog(const char* msg)
         std::fclose(f);
     }
 }
+bool EngineVK::ShouldDevDumpFrame() const
+{
+    return AppConfig::Instance().DevMode() && _frameCounter == 30;
+}
+
+void EngineVK::DevDumpLine(const char* line)
+{
+    static int s_lines = 0;
+    if (s_lines >= 95)
+        return;
+    if (s_lines == 0)
+        VkBootLog("=== VK Frame 30 Draw Dump ===");
+    ++s_lines;
+    VkBootLog(line);
+}
+
 #else
 static inline void VkBootLog(const char*) {}
+bool EngineVK::ShouldDevDumpFrame() const { return false; }
+void EngineVK::DevDumpLine(const char*) {}
 #endif
 
 static VKAPI_ATTR VkBool32 VKAPI_CALL VkDebugCallback(
