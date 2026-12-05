@@ -21,6 +21,8 @@ target_link_libraries(PoseidonVK PUBLIC Poseidon)
 
 target_compile_definitions(PoseidonVK PRIVATE
     $<$<CONFIG:Debug>:_DEBUG>
+    VMA_STATIC_VULKAN_FUNCTIONS=0
+    VMA_DYNAMIC_VULKAN_FUNCTIONS=1
 )
 if(WIN32)
     target_compile_definitions(PoseidonVK PRIVATE

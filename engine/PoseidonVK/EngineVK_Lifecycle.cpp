@@ -598,11 +598,16 @@ void EngineVK::InitVulkan()
     if (!PickPhysicalDevice()) return;
     if (!CreateLogicalDevice()) return;
     
+    VmaVulkanFunctions vulkanFunctions{};
+    vulkanFunctions.vkGetInstanceProcAddr = &vkGetInstanceProcAddr;
+    vulkanFunctions.vkGetDeviceProcAddr = &vkGetDeviceProcAddr;
+
     VmaAllocatorCreateInfo allocatorInfo{};
     allocatorInfo.physicalDevice = _physicalDevice;
     allocatorInfo.device = _device;
     allocatorInfo.instance = _instance;
     allocatorInfo.vulkanApiVersion = VK_API_VERSION_1_1;
+    allocatorInfo.pVulkanFunctions = &vulkanFunctions;
     if (vmaCreateAllocator(&allocatorInfo, &_vmaAllocator) != VK_SUCCESS)
     {
         LOG_ERROR(Graphics, "PoseidonVK: vmaCreateAllocator failed");

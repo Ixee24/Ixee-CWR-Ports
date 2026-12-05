@@ -234,6 +234,12 @@ int TextBankVK::CreateGPUSurface(SurfaceInfoVK& surface, const TextureDescVK& de
     viewInfo.image = image;
     viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
     viewInfo.format = desc.format;
+    if (desc.format == VK_FORMAT_R8G8_UNORM)
+    {
+        // PacAI88 stores intensity in R and alpha in G.
+        viewInfo.components = {VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_R,
+                               VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_G};
+    }
     viewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     viewInfo.subresourceRange.baseMipLevel = 0;
     viewInfo.subresourceRange.levelCount = desc.nMipmaps;
