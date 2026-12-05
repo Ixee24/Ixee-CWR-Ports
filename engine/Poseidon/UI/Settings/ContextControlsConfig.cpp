@@ -119,23 +119,16 @@ void BindPov(InputProfile& profile, UserAction action, int pov, InputCode modifi
 
 void ApplyCommonGamepadDefaults(InputProfile& profile)
 {
-    BindPov(profile, UAPrevAction, kGamepadPovUp);
-    BindPov(profile, UANextAction, kGamepadPovDown);
     BindButton(profile, UAAction, kGamepadButtonA);
-
-    BindButton(profile, UAMap, kGamepadButtonBack);
-    BindPov(profile, UACompass, kGamepadPovLeft);
-    BindPov(profile, UAWatch, kGamepadPovRight);
     BindButton(profile, UAHelp, kGamepadButtonStart);
-    BindButton(profile, UAPersonView, kGamepadButtonB);
 }
 
 void ApplyCombatGamepadDefaults(InputProfile& profile)
 {
     BindButton(profile, UAFire, kGamepadButtonRT);
-    BindButton(profile, UAReloadMagazine, kGamepadButtonY);
-    BindButton(profile, UAToggleWeapons, kGamepadButtonX);
-    BindButton(profile, UAOptics, kGamepadButtonLT);
+    BindButton(profile, UAReloadMagazine, kGamepadButtonX);
+    BindButton(profile, UAToggleWeapons, kGamepadButtonY);
+    BindButton(profile, UATurbo, kGamepadButtonLeftStick);
     BindButton(profile, UALookCenter, kGamepadButtonRightStick);
 }
 

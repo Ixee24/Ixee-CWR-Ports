@@ -62,8 +62,8 @@ extern const int g_numMobileButtons = sizeof(g_mobileButtons) / sizeof(g_mobileB
 
 const RadialSliceDef g_radialSlices[] = {
     {"Map",      SDL_SCANCODE_M},
-    {"Compass",  SDL_SCANCODE_K},
-    {"Watch",    SDL_SCANCODE_O},
+    {"Compass",  SDL_SCANCODE_G},
+    {"Watch",    SDL_SCANCODE_T},
     {"NVG",      SDL_SCANCODE_N},
     {"3rd View", SDL_SCANCODE_KP_ENTER},
     {"Bino",     SDL_SCANCODE_B},
@@ -107,6 +107,24 @@ void FlushPendingTapReleases()
 }
 } // namespace
 
+static bool sRadialCompassHeld = false;
+static bool sRadialWatchHeld = false;
+
+static void ReleaseHeldRadialTools()
+{
+    const DWORD ts = GlobalTickCount();
+    if (sRadialCompassHeld)
+    {
+        sRadialCompassHeld = false;
+        SDLInput_BufferKeyEvent(SDL_SCANCODE_G, false, ts);
+    }
+    if (sRadialWatchHeld)
+    {
+        sRadialWatchHeld = false;
+        SDLInput_BufferKeyEvent(SDL_SCANCODE_T, false, ts);
+    }
+}
+
 void SDLInput_CloseRadialMenu(bool commit)
 {
     if (commit && g_radialMenuState.selectedSlice >= 0)
@@ -118,7 +136,23 @@ void SDLInput_CloseRadialMenu(bool commit)
         }
         else if (g_radialMenuState.selectedSlice < g_numRadialSlices)
         {
-            TapKey(static_cast<SDL_Scancode>(g_radialSlices[g_radialMenuState.selectedSlice].scancode));
+            const auto sc = static_cast<SDL_Scancode>(g_radialSlices[g_radialMenuState.selectedSlice].scancode);
+            const DWORD ts = GlobalTickCount();
+            // Compass (G) and Watch (T) are hold-to-view in CWR, so toggle held state from the radial.
+            if (sc == SDL_SCANCODE_G)
+            {
+                sRadialCompassHeld = !sRadialCompassHeld;
+                SDLInput_BufferKeyEvent(SDL_SCANCODE_G, sRadialCompassHeld, ts);
+            }
+            else if (sc == SDL_SCANCODE_T)
+            {
+                sRadialWatchHeld = !sRadialWatchHeld;
+                SDLInput_BufferKeyEvent(SDL_SCANCODE_T, sRadialWatchHeld, ts);
+            }
+            else
+            {
+                TapKey(sc);
+            }
         }
     }
     g_radialMenuState.open = false;
@@ -853,6 +887,8 @@ void ProcessJoystick_SDL()
         static bool sChordActive[kNumChords] = {};
 
         const bool inGameplay = GApp && GApp->IsInGameplay();
+        if (!inGameplay)
+            ReleaseHeldRadialTools();
         const bool lbHeld = inGameplay && sGamepad && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) != 0;
         const bool rbHeld = inGameplay && sGamepad && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) != 0;
         const DWORD ts = GlobalTickCount();
