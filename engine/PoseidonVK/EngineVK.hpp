@@ -460,7 +460,6 @@ protected:
     void FlushQueues() override;
     void EnableReorderQueues(bool enableReorder) override;
     void UpdateFrameCamera() override;
-    void UpdateProjection() override;
 
 public:
     bool IsReady() const { return _vkReady; }

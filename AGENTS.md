@@ -34,9 +34,17 @@ Project guide for AI agents and contributors working on **Ixee-CWR-Ports** (`por
 
 ## 4. Current Plans & Priorities
 
-1. **GLES32 performance profiling (active):** Use `--dev` (`PERF:` frame breakdown exported via Launcher `Export .txt`) on target Android devices (e.g., Snapdragon 8s Gen 4) to isolate CPU vs GPU/driver bottlenecks in map/gameplay rendering.
-2. **Controller & touch UX (active):** Auto-hide touch controls when a controller is active (re-showing on touch), plus planned radial menus for utilities/action menu to make gameplay controller-friendly and declutter the touchscreen HUD.
-3. **Vulkan (`PoseidonVK`) investigation (planned):** Evaluate completing/restoring a Vulkan backend after GLES32 profiling clarifies how much overhead is GLES driver vs engine-side.
+1. **Vulkan (`PoseidonVK`) bring-up (`port/poseidonvk`, active):**
+   - **Short-term (add/fix):**
+     - Resolve remaining visual bugs: `Single missions` 3D Notebook & `DrawTextFreeType3D` missing text, and sky clouds (`mrak*` `L`/`7`-shaped artifact at specific camera angles).
+     - Verify stencil-capable depth (`D24_UNORM_S8_UINT` / `D32_SFLOAT_S8_UINT`), `SamplerFilter::Point`, shadow depth bias, and `UpdateProjection()`.
+     - Implement swapchain recreation / resize handling in `EngineVK.cpp`.
+   - **When rendering parity is complete (remove/cleanup):**
+     - Remove temporary `--dev` draw-dump logging (`DevDumpLine`, `[ED]`/`[FQ]`/`[MAT]`/`[T3D]`) from `EngineVK_Lifecycle.cpp`, `EngineVK_DrawShared.cpp`, and `EngineVK_Queue.cpp`.
+     - Keep `--vk-validate` (`AppConfig` / `EngineVK_Lifecycle.cpp`) for future Vulkan 1.3/1.4 experiments (CI validation-layer `.so` fetch stays removed to keep APKs ~25 MB unless needed).
+     - Benchmark against `GLES32` and evaluate promoting Vulkan from experimental to default.
+2. **GLES32 performance profiling (`port/android-arm64`, paused):** Use `--dev` (`PERF:` frame breakdown exported via Launcher `Export .txt`) on target Android devices to isolate CPU vs GPU/driver bottlenecks in map/gameplay rendering.
+3. **Controller & touch UX (planned):** Auto-hide touch controls when a controller is active (re-showing on touch), plus radial menus for utilities/action menu.
 
 ## 5. Key Architecture & File Map
 

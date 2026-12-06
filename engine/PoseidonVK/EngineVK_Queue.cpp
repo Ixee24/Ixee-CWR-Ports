@@ -564,15 +564,6 @@ void EngineVK::UpdateFrameCamera()
     std::memcpy(_psConstants.fogColor, _frameState.fogColor, 16);
 }
 
-void EngineVK::UpdateProjection()
-{
-    if (!GScene || !GScene->GetCamera())
-        return;
-    int projBias = CanZBias() ? 0 : _bias;
-    ConvertProjectionMatrix(_frameState.projection, GScene->GetCamera()->ProjectionNormal(), projBias);
-    std::memcpy(_vsConstants.proj, &_frameState.projection, 64);
-}
-
 void EngineVK::BeginPass(Poseidon::PassId passId)
 {
     if (IsIn3DPass())
