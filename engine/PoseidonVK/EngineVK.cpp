@@ -390,6 +390,39 @@ int EngineVK::AFrameTime() const
 
 void EngineVK::Clear(bool clearZ, bool clear, PackedColor color)
 {
+    if (!_vkReady || !_frameOpen || (!clear && !clearZ))
+        return;
+
+    FlushQueues();
+
+    VkClearAttachment atts[2] = {};
+    uint32_t count = 0;
+
+    if (clear)
+    {
+        atts[count].aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        atts[count].colorAttachment = 0;
+        atts[count].clearValue.color.float32[0] = ((color >> 16) & 0xFF) / 255.0f;
+        atts[count].clearValue.color.float32[1] = ((color >> 8) & 0xFF) / 255.0f;
+        atts[count].clearValue.color.float32[2] = (color & 0xFF) / 255.0f;
+        atts[count].clearValue.color.float32[3] = ((color >> 24) & 0xFF) / 255.0f;
+        ++count;
+    }
+
+    if (clearZ)
+    {
+        atts[count].aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+        atts[count].clearValue.depthStencil = {1.0f, 0};
+        ++count;
+    }
+
+    VkClearRect rect{};
+    rect.rect.offset = {0, 0};
+    rect.rect.extent = _swapchainExtent;
+    rect.baseArrayLayer = 0;
+    rect.layerCount = 1;
+
+    vkCmdClearAttachments(_commandBuffers[_currentFrame], count, atts, 1, &rect);
 }
 
 void EngineVK::FogColorChanged(ColorVal fogColor)

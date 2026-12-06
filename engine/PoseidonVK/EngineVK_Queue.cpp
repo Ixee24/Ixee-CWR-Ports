@@ -595,6 +595,7 @@ void EngineVK::BeginScreenPass()
     _psConstants.constColor[1] = 1.0f;
     _psConstants.constColor[2] = 1.0f;
     _psConstants.constColor[3] = 1.0f;
+    _psConstants.shadowCtl[0] = 0.0f;
 }
 
 void EngineVK::DoSwitchRenderMode(RenderMode mode)

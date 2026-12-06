@@ -39,6 +39,7 @@ void EngineVK::PrepareTriangleTL(const Poseidon::MipInfo& mip, const Poseidon::r
     // snapshot the bound texture into the per-object draw record so EmitDraw can
     // resolve it through the texture registry (keyed by the surface creation id).
     ApplyPassState(tex, level, spec, passId, PipelineVertexInput::Mesh);
+    _currentDrawItem.specFlags = spec;
     _currentDrawItem.backendTextureHandle = tex ? tex->_surface.GetCreationID() : 0;
 }
 
