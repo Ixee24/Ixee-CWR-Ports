@@ -411,7 +411,9 @@ void EngineVK::Clear(bool clearZ, bool clear, PackedColor color)
 
     if (clearZ)
     {
-        atts[count].aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+        atts[count].aspectMask = _depthHasStencil
+                                     ? (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)
+                                     : VK_IMAGE_ASPECT_DEPTH_BIT;
         atts[count].clearValue.depthStencil = {1.0f, 0};
         ++count;
     }

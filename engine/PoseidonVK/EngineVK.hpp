@@ -234,6 +234,7 @@ protected:
     VkImageView _depthImageView = VK_NULL_HANDLE;
     VmaAllocation _depthImageAllocation = VK_NULL_HANDLE;
     VkFormat _depthFormat = VK_FORMAT_D32_SFLOAT;
+    bool _depthHasStencil = false;
 
     static constexpr int MAX_FRAMES_IN_FLIGHT = 2;
     std::vector<VkSemaphore> _imageAvailableSem;
@@ -309,7 +310,7 @@ protected:
     VkImageView _fallbackWhiteImageView = VK_NULL_HANDLE;
     VkImageView _fallbackWhiteArrayImageView = VK_NULL_HANDLE;
     VmaAllocation _fallbackWhiteAllocation = VK_NULL_HANDLE;
-    VkSampler _samplers[4] = {VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE};
+    VkSampler _samplers[8] = {};
 
     // Dynamic buffer objects per frame in flight
     VkBuffer _vbo[MAX_FRAMES_IN_FLIGHT] = {VK_NULL_HANDLE, VK_NULL_HANDLE};
@@ -459,6 +460,7 @@ protected:
     void FlushQueues() override;
     void EnableReorderQueues(bool enableReorder) override;
     void UpdateFrameCamera() override;
+    void UpdateProjection() override;
 
 public:
     bool IsReady() const { return _vkReady; }

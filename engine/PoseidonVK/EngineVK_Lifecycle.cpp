@@ -523,6 +523,18 @@ bool EngineVK::CreateSwapchain()
 
     LOG_INFO(Graphics, "PoseidonVK: swapchain created {}x{} ({} images, format {})",
              _w, _h, imageCount, (int)_swapchainFormat);
+    _depthHasStencil = false;
+    for (VkFormat candidate : {VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT})
+    {
+        VkFormatProperties dprops{};
+        vkGetPhysicalDeviceFormatProperties(_physicalDevice, candidate, &dprops);
+        if (dprops.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)
+        {
+            _depthFormat = candidate;
+            _depthHasStencil = true;
+            break;
+        }
+    }
     VkImageCreateInfo dimg{};
     dimg.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     dimg.imageType = VK_IMAGE_TYPE_2D;
@@ -550,7 +562,9 @@ bool EngineVK::CreateSwapchain()
     dview.image = _depthImage;
     dview.viewType = VK_IMAGE_VIEW_TYPE_2D;
     dview.format = _depthFormat;
-    dview.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+    dview.subresourceRange.aspectMask = _depthHasStencil
+                                            ? (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)
+                                            : VK_IMAGE_ASPECT_DEPTH_BIT;
     dview.subresourceRange.baseMipLevel = 0;
     dview.subresourceRange.levelCount = 1;
     dview.subresourceRange.baseArrayLayer = 0;
@@ -581,7 +595,7 @@ bool EngineVK::CreateRenderPass()
     attachments[1].samples = VK_SAMPLE_COUNT_1_BIT;
     attachments[1].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     attachments[1].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    attachments[1].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    attachments[1].stencilLoadOp = _depthHasStencil ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     attachments[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
     attachments[1].initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     attachments[1].finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
@@ -884,12 +898,14 @@ void EngineVK::InitVulkan()
         return;
     }
 
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 8; ++i)
     {
+        const VkFilter filter = (i & 4) ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
+        const VkSamplerMipmapMode mipMode = (i & 4) ? VK_SAMPLER_MIPMAP_MODE_NEAREST : VK_SAMPLER_MIPMAP_MODE_LINEAR;
         VkSamplerCreateInfo samplerInfo{};
         samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-        samplerInfo.magFilter = VK_FILTER_LINEAR;
-        samplerInfo.minFilter = VK_FILTER_LINEAR;
+        samplerInfo.magFilter = filter;
+        samplerInfo.minFilter = filter;
         samplerInfo.addressModeU = (i & 1) ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
         samplerInfo.addressModeV = (i & 2) ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
         samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
@@ -899,7 +915,7 @@ void EngineVK::InitVulkan()
         samplerInfo.unnormalizedCoordinates = VK_FALSE;
         samplerInfo.compareEnable = VK_FALSE;
         samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
-        samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+        samplerInfo.mipmapMode = mipMode;
         samplerInfo.mipLodBias = 0.0f;
         samplerInfo.minLod = 0.0f;
         samplerInfo.maxLod = 16.0f;
@@ -1059,7 +1075,7 @@ void EngineVK::ShutdownVulkan()
         vmaDestroyImage(_vmaAllocator, _fallbackWhiteImage, _fallbackWhiteAllocation);
         _fallbackWhiteImage = VK_NULL_HANDLE;
     }
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 8; ++i)
     {
         if (_samplers[i])
         {

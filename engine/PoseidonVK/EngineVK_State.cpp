@@ -199,7 +199,9 @@ VkPipeline EngineVK::GetOrCreatePipeline(const PipelineKey& key)
     // the GLES backend. (Inverting it culled all visible geometry, including the
     // 2D menu.)
     rasterizer.frontFace = (d.frontFace == render::FrontFaceMode::CW) ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE;
-    rasterizer.depthBiasEnable = (d.surface == render::SurfaceMode::OnSurface) ? VK_TRUE : VK_FALSE;
+    rasterizer.depthBiasEnable = (d.surface == render::SurfaceMode::OnSurface || d.depth == render::DepthMode::Shadow)
+                                     ? VK_TRUE
+                                     : VK_FALSE;
 
     // multisample
     VkPipelineMultisampleStateCreateInfo multisampling{};
@@ -239,7 +241,7 @@ VkPipeline EngineVK::GetOrCreatePipeline(const PipelineKey& key)
             depthStencil.depthTestEnable = VK_TRUE;
             depthStencil.depthWriteEnable = VK_FALSE;
             depthStencil.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
-            depthStencil.stencilTestEnable = VK_TRUE;
+            depthStencil.stencilTestEnable = _depthHasStencil ? VK_TRUE : VK_FALSE;
             // Simplified shadow stencil
             depthStencil.front.compareOp = VK_COMPARE_OP_EQUAL;
             depthStencil.front.passOp = VK_STENCIL_OP_INCREMENT_AND_CLAMP;
@@ -298,7 +300,7 @@ VkPipeline EngineVK::GetOrCreatePipeline(const PipelineKey& key)
         VK_DYNAMIC_STATE_VIEWPORT,
         VK_DYNAMIC_STATE_SCISSOR
     };
-    if (d.surface == render::SurfaceMode::OnSurface)
+    if (d.surface == render::SurfaceMode::OnSurface || d.depth == render::DepthMode::Shadow)
     {
         dynamicStates.push_back(VK_DYNAMIC_STATE_DEPTH_BIAS);
     }
@@ -439,7 +441,7 @@ void EngineVK::BindPipelineStateAndDescriptors(VkCommandBuffer cb, const Pipelin
     // OnSurface (road/decal/footprint) pipelines enable depth bias as dynamic
     // state; it must be set or the draw is invalid. Mirrors the GLES decal
     // glPolygonOffset(-1, -1): slopeFactor and constantFactor both -1.
-    if (key.desc.surface == render::SurfaceMode::OnSurface)
+    if (key.desc.surface == render::SurfaceMode::OnSurface || key.desc.depth == render::DepthMode::Shadow)
         vkCmdSetDepthBias(cb, -1.0f, 0.0f, -1.0f);
 
     uint32_t dynamicOffsets[3] = { _uniformOffsetVS, _uniformOffsetWorld, _uniformOffsetPS };
@@ -452,7 +454,9 @@ void EngineVK::BindPipelineStateAndDescriptors(VkCommandBuffer cb, const Pipelin
     if (view1 == VK_NULL_HANDLE) view1 = _fallbackWhiteImageView;
 
     VkImageView shadowView = (_shadowImageView != VK_NULL_HANDLE) ? _shadowImageView : _fallbackWhiteArrayImageView;
-    const int samplerIdx = (key.desc.sampler.clampU ? 1 : 0) | (key.desc.sampler.clampV ? 2 : 0);
+    const int samplerIdx = ((key.desc.sampler.filter == render::SamplerFilter::Point) ? 4 : 0) |
+                           (key.desc.sampler.clampU ? 1 : 0) |
+                           (key.desc.sampler.clampV ? 2 : 0);
 
     VkDescriptorSet matSet = GetOrCreateMaterialDescriptorSet(view0, view1, shadowView, _samplers[samplerIdx]);
     if (matSet != VK_NULL_HANDLE)

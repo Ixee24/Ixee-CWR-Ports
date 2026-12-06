@@ -5,6 +5,7 @@
 #include <Poseidon/Graphics/Rendering/Primitives/Poly.hpp>
 #include <Poseidon/Foundation/Platform/AppConfig.hpp>
 #include <cstdio>
+#include <cstring>
 #include <unordered_set>
 
 inline int FracAlpha(float a)
@@ -406,6 +407,26 @@ void EngineVK::EmitDraw(const render::frame::Draw& d)
                               _vsConstants.emissive[3], _psConstants.constColor[0], _psConstants.constColor[1],
                               _psConstants.constColor[2], _psConstants.constColor[3]);
                 DevDumpLine(tbuf);
+            }
+        }
+        if (AppConfig::Instance().DevMode() && tex0 && tex0->GetName())
+        {
+            static bool s_loggedCloud = false;
+            const char* cName = static_cast<const char*>(tex0->GetName());
+            if (!s_loggedCloud && std::strstr(cName, "mrak") != nullptr)
+            {
+                s_loggedCloud = true;
+                char cbuf[256];
+                const int pfmt = tex0->_src ? static_cast<int>(tex0->_src->GetFormat()) : -1;
+                std::snprintf(cbuf, sizeof(cbuf),
+                              "[T3D] CLOUD %s sh=%d bl=%d dp=%d pass=%d fmt=%d lvl=%d mips=%d w=%d h=%d sunEn=%.2f difA=%.2f ambA=%.2f emiA=%.2f cc=(%.2f,%.2f,%.2f,%.2f)",
+                              cName, static_cast<int>(d.descriptor.shader), static_cast<int>(d.descriptor.blend),
+                              static_cast<int>(d.descriptor.depth), static_cast<int>(d.descriptor.pass), pfmt,
+                              tex0->_levelLoaded, tex0->_surface._nMipmaps, tex0->_surface._w, tex0->_surface._h,
+                              _vsConstants.sunEn[0], _vsConstants.diffuse[3], _vsConstants.ambient[3],
+                              _vsConstants.emissive[3], _psConstants.constColor[0], _psConstants.constColor[1],
+                              _psConstants.constColor[2], _psConstants.constColor[3]);
+                DevDumpLine(cbuf);
             }
         }
 #endif
