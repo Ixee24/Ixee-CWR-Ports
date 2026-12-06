@@ -539,6 +539,31 @@ void EngineVK::ApplyDescriptorPSState(const render::RenderPassDescriptor& d, Pip
     _psConstants.alphaRef[3] = 0.0f;
 }
 
+void EngineVK::UpdateFrameCamera()
+{
+    if (!GScene)
+        return;
+    _frameState = BuildFrameState(GScene->GetCamera(), GScene->MainLight(), _bias, _fogColor, _sunEnabled);
+
+    std::memcpy(_vsConstants.proj, &_frameState.projection, 64);
+    std::memcpy(_vsConstants.view, &_frameState.view, 64);
+    std::memcpy(_vsConstants.sunDir, _frameState.sunDir, 16);
+    _vsConstants.sunEn[0] = _frameState.sunEnabled ? 1.0f : 0.0f;
+    std::memcpy(_vsConstants.fogParam, _frameState.fogParams, 16);
+    // Geometry is rendered camera-relative (the world matrix carries
+    // objectPos - cameraPos and the view translation is zeroed), so the
+    // camera sits at the origin in that space. The transform shader uses
+    // camPos for fog distance and specular view direction; passing the
+    // absolute camera position made every fog distance huge and fogged the
+    // whole world to the fog colour.
+    _vsConstants.camPos[0] = 0.0f;
+    _vsConstants.camPos[1] = 0.0f;
+    _vsConstants.camPos[2] = 0.0f;
+    _vsConstants.camPos[3] = 0.0f;
+
+    std::memcpy(_psConstants.fogColor, _frameState.fogColor, 16);
+}
+
 void EngineVK::BeginPass(Poseidon::PassId passId)
 {
     if (IsIn3DPass())
@@ -554,27 +579,9 @@ void EngineVK::BeginPass(Poseidon::PassId passId)
 
     if (GScene)
     {
-        _frameState = BuildFrameState(GScene->GetCamera(), GScene->MainLight(), _bias, _fogColor, _sunEnabled);
         _drawItems.clear();
         _currentDrawItem = {};
-
-        std::memcpy(_vsConstants.proj, &_frameState.projection, 64);
-        std::memcpy(_vsConstants.view, &_frameState.view, 64);
-        std::memcpy(_vsConstants.sunDir, _frameState.sunDir, 16);
-        _vsConstants.sunEn[0] = _frameState.sunEnabled ? 1.0f : 0.0f;
-        std::memcpy(_vsConstants.fogParam, _frameState.fogParams, 16);
-        // Geometry is rendered camera-relative (the world matrix carries
-        // objectPos - cameraPos and the view translation is zeroed), so the
-        // camera sits at the origin in that space. The transform shader uses
-        // camPos for fog distance and specular view direction; passing the
-        // absolute camera position made every fog distance huge and fogged the
-        // whole world to the fog colour.
-        _vsConstants.camPos[0] = 0.0f;
-        _vsConstants.camPos[1] = 0.0f;
-        _vsConstants.camPos[2] = 0.0f;
-        _vsConstants.camPos[3] = 0.0f;
-
-        std::memcpy(_psConstants.fogColor, _frameState.fogColor, 16);
+        UpdateFrameCamera();
     }
 }
 

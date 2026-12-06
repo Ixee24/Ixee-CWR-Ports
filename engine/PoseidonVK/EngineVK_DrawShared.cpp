@@ -387,7 +387,7 @@ void EngineVK::EmitDraw(const render::frame::Draw& d)
                 }
             }
         }
-#ifndef NDEBUG
+#ifdef __ANDROID__
         if (AppConfig::Instance().DevMode() && tex0 && !tex0->_src)
         {
             static bool s_loggedT3D = false;

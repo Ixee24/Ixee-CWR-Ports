@@ -456,6 +456,7 @@ protected:
     void QueuePrepareTriangle(const Poseidon::MipInfo& absMip, int specFlags);
     void FlushQueues() override;
     void EnableReorderQueues(bool enableReorder) override;
+    void UpdateFrameCamera() override;
 
 public:
     bool IsReady() const { return _vkReady; }
