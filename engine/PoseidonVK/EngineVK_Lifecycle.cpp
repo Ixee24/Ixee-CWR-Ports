@@ -71,7 +71,8 @@ void EngineVK::DevDumpLine(const char* line, bool isQueue)
     }
     if (!_devDumpingGameplay)
     {
-        if (s_lines30 >= 15)
+        const bool isT3D = (line && line[0] == '[' && line[1] == 'T');
+        if (!isT3D && s_lines30 >= 55)
             return;
         if (s_lines30 == 0)
             VkBootLog("=== VK Frame 30 Draw Dump ===");

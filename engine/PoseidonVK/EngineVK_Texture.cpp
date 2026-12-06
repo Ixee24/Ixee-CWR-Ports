@@ -32,6 +32,8 @@ int SurfaceInfoVK::CalculateSize(const TextureDescVK& desc, Poseidon::PacFormat 
 
 int SurfaceInfoVK::CreateSurface(const TextureDescVK& desc, Poseidon::PacFormat format, int totalSize)
 {
+    if (_image != VK_NULL_HANDLE)
+        Free(true);
     _id = _nextId++;
     _w = desc.w;
     _h = desc.h;

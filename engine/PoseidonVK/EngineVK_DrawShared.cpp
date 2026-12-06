@@ -372,7 +372,7 @@ void EngineVK::EmitDraw(const render::frame::Draw& d)
                               _psConstants.constColor[2], _psConstants.constColor[3]);
                 DevDumpLine(buf);
                 static bool s_loggedMat = false;
-                if (!s_loggedMat && d.descriptor.pass == render::PassKind::CockpitTransparent)
+                if (!s_loggedMat && d.descriptor.blend == render::BlendMode::AlphaBlend)
                 {
                     s_loggedMat = true;
                     char mbuf[256];
@@ -387,6 +387,27 @@ void EngineVK::EmitDraw(const render::frame::Draw& d)
                 }
             }
         }
+#ifndef NDEBUG
+        if (AppConfig::Instance().DevMode() && tex0 && !tex0->_src)
+        {
+            static bool s_loggedT3D = false;
+            if (!s_loggedT3D)
+            {
+                s_loggedT3D = true;
+                char tbuf[256];
+                std::snprintf(tbuf, sizeof(tbuf),
+                              "[T3D] sh=%d bl=%d dp=%d pass=%d vao=%u dyn=%d t0=%u v0=%p sunEn=%.2f difA=%.2f ambA=%.2f emiA=%.2f cc=(%.2f,%.2f,%.2f,%.2f)",
+                              static_cast<int>(d.descriptor.shader), static_cast<int>(d.descriptor.blend),
+                              static_cast<int>(d.descriptor.depth), static_cast<int>(d.descriptor.pass),
+                              d.mesh.vao, useDyn ? 1 : 0, d.textures[0].id,
+                              static_cast<const void*>(tex0->GetSurface().GetImageView()),
+                              _vsConstants.sunEn[0], _vsConstants.diffuse[3], _vsConstants.ambient[3],
+                              _vsConstants.emissive[3], _psConstants.constColor[0], _psConstants.constColor[1],
+                              _psConstants.constColor[2], _psConstants.constColor[3]);
+                DevDumpLine(tbuf);
+            }
+        }
+#endif
         VkBuffer vertexBuffers[] = {useDyn ? vbuf->_activeVbo : vbuf->_vbo};
         VkDeviceSize offsets[] = {useDyn ? vbuf->_activeVboOffset : 0};
         vkCmdBindVertexBuffers(cb, 0, 1, vertexBuffers, offsets);
