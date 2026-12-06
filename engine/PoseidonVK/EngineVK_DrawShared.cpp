@@ -371,6 +371,20 @@ void EngineVK::EmitDraw(const render::frame::Draw& d)
                               _psConstants.constColor[0], _psConstants.constColor[1],
                               _psConstants.constColor[2], _psConstants.constColor[3]);
                 DevDumpLine(buf);
+                static bool s_loggedMat = false;
+                if (!s_loggedMat && d.descriptor.pass == render::PassKind::CockpitTransparent)
+                {
+                    s_loggedMat = true;
+                    char mbuf[256];
+                    const int pfmt = (tex0 && tex0->_src) ? static_cast<int>(tex0->_src->GetFormat()) : -1;
+                    std::snprintf(mbuf, sizeof(mbuf),
+                                  "[MAT] sunEn=%.2f difA=%.2f ambA=%.2f emiA=%.2f fmt=%d lvl=%d mips=%d w=%d h=%d",
+                                  _vsConstants.sunEn[0], _vsConstants.diffuse[3], _vsConstants.ambient[3],
+                                  _vsConstants.emissive[3], pfmt, tex0 ? tex0->_levelLoaded : -1,
+                                  tex0 ? tex0->_surface._nMipmaps : 0,
+                                  tex0 ? tex0->_surface._w : 0, tex0 ? tex0->_surface._h : 0);
+                    DevDumpLine(mbuf);
+                }
             }
         }
         VkBuffer vertexBuffers[] = {useDyn ? vbuf->_activeVbo : vbuf->_vbo};
