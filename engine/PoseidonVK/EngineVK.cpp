@@ -14,6 +14,7 @@
 #include <Poseidon/Graphics/Core/MatrixConversion.hpp>
 #include <Poseidon/World/Scene/Scene.hpp>
 #include <Poseidon/World/Scene/Camera/Camera.hpp>
+#include <Poseidon/Foundation/Platform/AppConfig.hpp>
 
 namespace Poseidon
 {
@@ -425,6 +426,18 @@ void EngineVK::Clear(bool clearZ, bool clear, PackedColor color)
     rect.layerCount = 1;
 
     vkCmdClearAttachments(_commandBuffers[_currentFrame], count, atts, 1, &rect);
+
+#ifdef __ANDROID__
+    if (AppConfig::Instance().DevMode())
+    {
+        static int s_clearLogs = 0;
+        if (s_clearLogs < 5)
+        {
+            ++s_clearLogs;
+            LOG_INFO(Graphics, "[VK-CLEAR] clearZ={} clear={} stencil={}", clearZ, clear, _depthHasStencil);
+        }
+    }
+#endif
 }
 
 void EngineVK::FogColorChanged(ColorVal fogColor)

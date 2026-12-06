@@ -146,6 +146,52 @@ def check_touch_odr(errors: list[str]) -> None:
                     )
 
 
+def check_poseidonvk_hygiene(errors: list[str]) -> None:
+    vk_dir = ROOT / "engine/PoseidonVK"
+    vk_hpp = vk_dir / "EngineVK.hpp"
+    if not vk_hpp.is_file():
+        return
+
+    # 1. Catch exact duplicate override signatures in EngineVK.hpp (allows legitimate overloads)
+    sig_re = re.compile(r"^\s*(?:[\w:*&<>\s]+\s+)?([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(?:const\s*)?override\s*;")
+    seen_sigs: dict[tuple[str, str], int] = {}
+    for idx, line in enumerate(vk_hpp.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        m = sig_re.match(line)
+        if not m:
+            continue
+        norm_params = re.sub(r"\s+", " ", m.group(2).strip())
+        key = (m.group(1), norm_params)
+        if key in seen_sigs:
+            errors.append(
+                f"EngineVK.hpp:{idx}: duplicate override '{m.group(1)}({norm_params})' "
+                f"(first declared at line {seen_sigs[key]})"
+            )
+        else:
+            seen_sigs[key] = idx
+
+    # 2. Check AppConfig include and balanced #if/#endif in engine/PoseidonVK
+    if_re = re.compile(r"^\s*#\s*(?:if|ifdef|ifndef)\b")
+    endif_re = re.compile(r"^\s*#\s*endif\b")
+    for p in sorted(vk_dir.glob("*")):
+        if p.suffix not in {".cpp", ".hpp"} or p.name == "vk_mem_alloc.h":
+            continue
+        text = p.read_text(encoding="utf-8", errors="replace")
+        rel = p.relative_to(ROOT)
+        if p.suffix == ".cpp" and "AppConfig::" in text and "AppConfig.hpp" not in text:
+            errors.append(f"{rel}: uses AppConfig:: without including AppConfig.hpp")
+        depth = 0
+        for idx, line in enumerate(text.splitlines(), 1):
+            if if_re.match(line):
+                depth += 1
+            elif endif_re.match(line):
+                depth -= 1
+                if depth < 0:
+                    errors.append(f"{rel}:{idx}: unmatched #endif")
+                    break
+        if depth > 0:
+            errors.append(f"{rel}: {depth} unclosed #if/#ifdef/#ifndef block(s)")
+
+
 def main() -> int:
     errors: list[str] = []
     warnings: list[str] = []
@@ -155,6 +201,7 @@ def main() -> int:
     check_android_guards(errors)
     check_vcpkg(errors)
     check_touch_odr(errors)
+    check_poseidonvk_hygiene(errors)
 
     for w in warnings:
         print(f"[WARN] {w}")

@@ -7,6 +7,7 @@
 #include <Poseidon/World/Scene/Scene.hpp>
 #include <Poseidon/Graphics/Rendering/Lighting/Lights.hpp>
 #include <Poseidon/World/Scene/Camera/Camera.hpp>
+#include <Poseidon/Foundation/Platform/AppConfig.hpp>
 #include <climits>
 #include <cstdio>
 #include <cstring>
@@ -243,6 +244,42 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
                 DevDumpLine(buf, true);
             }
         }
+
+#ifdef __ANDROID__
+        if (AppConfig::Instance().DevMode())
+        {
+            static int s_fqCloudLogs = 0;
+            static std::unordered_set<uint32_t> s_seenCloudTex;
+            const bool isCloudSpec = ((triq._special & (NoZBuf | IsAlpha | IsAlphaFog)) == (NoZBuf | IsAlpha | IsAlphaFog)) &&
+                                     !(triq._special & ClampU);
+            if (s_fqCloudLogs < 8 && isCloudSpec && triq._texture)
+            {
+                const uint32_t tid = triq._texture->_surface.GetCreationID();
+                if (s_seenCloudTex.insert(tid).second)
+                {
+                    ++s_fqCloudLogs;
+                    const char* cName = triq._texture->GetName() ? static_cast<const char*>(triq._texture->GetName()) : "<dyn>";
+                    const int pfmt = triq._texture->_src ? static_cast<int>(triq._texture->_src->GetFormat()) : -1;
+                    LOG_INFO(Graphics, "[FQ-CLOUD] tex={} fmt={} spec={:#x} idx={} sh={} bl={} dp={} cu={} pass={} w={} h={} mips={}",
+                             cName, pfmt, triq._special, n,
+                             static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
+                             static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
+                             static_cast<int>(key.desc.pass), triq._texture->_surface._w,
+                             triq._texture->_surface._h, triq._texture->_surface._nMipmaps);
+                }
+            }
+
+            static int s_fqT3dLogs = 0;
+            if (s_fqT3dLogs < 8 && triq._texture && !triq._texture->_src && !(triq._special & NoZBuf))
+            {
+                ++s_fqT3dLogs;
+                LOG_INFO(Graphics, "[FQ-T3D] idx={} spec={:#x} sh={} bl={} dp={} cu={} pass={} w={} h={}",
+                         n, triq._special, static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
+                         static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
+                         static_cast<int>(key.desc.pass), triq._texture->_surface._w, triq._texture->_surface._h);
+            }
+        }
+#endif
 
         static int s_debugDraws = 0;
         if (s_debugDraws < 5)
