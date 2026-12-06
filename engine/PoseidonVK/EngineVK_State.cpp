@@ -359,9 +359,9 @@ void EngineVK::AllocateUniformSpace(uint32_t& outVS, uint32_t& outWorld, uint32_
     _uniformOffset += blockSize;
 }
 
-VkDescriptorSet EngineVK::GetOrCreateMaterialDescriptorSet(VkImageView tex0, VkImageView tex1, VkImageView shadowMap)
+VkDescriptorSet EngineVK::GetOrCreateMaterialDescriptorSet(VkImageView tex0, VkImageView tex1, VkImageView shadowMap, VkSampler sampler)
 {
-    MaterialDescriptorKey key{ tex0, tex1, shadowMap };
+    MaterialDescriptorKey key{ tex0, tex1, shadowMap, sampler };
     auto& cache = _materialDescriptorCache[_currentFrame];
     auto it = cache.find(key);
     if (it != cache.end())
@@ -386,15 +386,15 @@ VkDescriptorSet EngineVK::GetOrCreateMaterialDescriptorSet(VkImageView tex0, VkI
     
     imageInfos[0].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     imageInfos[0].imageView = tex0;
-    imageInfos[0].sampler = _defaultSampler;
+    imageInfos[0].sampler = sampler;
 
     imageInfos[1].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     imageInfos[1].imageView = tex1;
-    imageInfos[1].sampler = _defaultSampler;
+    imageInfos[1].sampler = sampler;
 
     imageInfos[2].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     imageInfos[2].imageView = shadowMap;
-    imageInfos[2].sampler = _defaultSampler;
+    imageInfos[2].sampler = _samplers[0];
 
     VkWriteDescriptorSet descriptorWrites[3] = {};
     for (int i = 0; i < 3; i++)
@@ -452,8 +452,9 @@ void EngineVK::BindPipelineStateAndDescriptors(VkCommandBuffer cb, const Pipelin
     if (view1 == VK_NULL_HANDLE) view1 = _fallbackWhiteImageView;
 
     VkImageView shadowView = (_shadowImageView != VK_NULL_HANDLE) ? _shadowImageView : _fallbackWhiteArrayImageView;
+    const int samplerIdx = (key.desc.sampler.clampU ? 1 : 0) | (key.desc.sampler.clampV ? 2 : 0);
 
-    VkDescriptorSet matSet = GetOrCreateMaterialDescriptorSet(view0, view1, shadowView);
+    VkDescriptorSet matSet = GetOrCreateMaterialDescriptorSet(view0, view1, shadowView, _samplers[samplerIdx]);
     if (matSet != VK_NULL_HANDLE)
     {
         vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, _pipelineLayout, 1, 1, &matSet, 0, nullptr);

@@ -884,28 +884,31 @@ void EngineVK::InitVulkan()
         return;
     }
 
-    VkSamplerCreateInfo samplerInfo{};
-    samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    samplerInfo.magFilter = VK_FILTER_LINEAR;
-    samplerInfo.minFilter = VK_FILTER_LINEAR;
-    samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    samplerInfo.anisotropyEnable = VK_FALSE;
-    samplerInfo.maxAnisotropy = 1.0f;
-    samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
-    samplerInfo.unnormalizedCoordinates = VK_FALSE;
-    samplerInfo.compareEnable = VK_FALSE;
-    samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
-    samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
-    samplerInfo.mipLodBias = 0.0f;
-    samplerInfo.minLod = 0.0f;
-    samplerInfo.maxLod = 16.0f;
-
-    if (vkCreateSampler(_device, &samplerInfo, nullptr, &_defaultSampler) != VK_SUCCESS)
+    for (int i = 0; i < 4; ++i)
     {
-        LOG_ERROR(Graphics, "PoseidonVK: Failed to create default sampler");
-        return;
+        VkSamplerCreateInfo samplerInfo{};
+        samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+        samplerInfo.magFilter = VK_FILTER_LINEAR;
+        samplerInfo.minFilter = VK_FILTER_LINEAR;
+        samplerInfo.addressModeU = (i & 1) ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
+        samplerInfo.addressModeV = (i & 2) ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
+        samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+        samplerInfo.anisotropyEnable = VK_FALSE;
+        samplerInfo.maxAnisotropy = 1.0f;
+        samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+        samplerInfo.unnormalizedCoordinates = VK_FALSE;
+        samplerInfo.compareEnable = VK_FALSE;
+        samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
+        samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+        samplerInfo.mipLodBias = 0.0f;
+        samplerInfo.minLod = 0.0f;
+        samplerInfo.maxLod = 16.0f;
+
+        if (vkCreateSampler(_device, &samplerInfo, nullptr, &_samplers[i]) != VK_SUCCESS)
+        {
+            LOG_ERROR(Graphics, "PoseidonVK: Failed to create sampler {}", i);
+            return;
+        }
     }
 
     VkBuffer stagingBuffer = VK_NULL_HANDLE;
@@ -1056,10 +1059,13 @@ void EngineVK::ShutdownVulkan()
         vmaDestroyImage(_vmaAllocator, _fallbackWhiteImage, _fallbackWhiteAllocation);
         _fallbackWhiteImage = VK_NULL_HANDLE;
     }
-    if (_defaultSampler)
+    for (int i = 0; i < 4; ++i)
     {
-        vkDestroySampler(_device, _defaultSampler, nullptr);
-        _defaultSampler = VK_NULL_HANDLE;
+        if (_samplers[i])
+        {
+            vkDestroySampler(_device, _samplers[i], nullptr);
+            _samplers[i] = VK_NULL_HANDLE;
+        }
     }
 
     if (_commandPool) vkDestroyCommandPool(_device, _commandPool, nullptr);

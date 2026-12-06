@@ -281,10 +281,11 @@ protected:
         VkImageView tex0;
         VkImageView tex1;
         VkImageView shadowMap;
+        VkSampler sampler;
 
         bool operator==(const MaterialDescriptorKey& o) const
         {
-            return tex0 == o.tex0 && tex1 == o.tex1 && shadowMap == o.shadowMap;
+            return tex0 == o.tex0 && tex1 == o.tex1 && shadowMap == o.shadowMap && sampler == o.sampler;
         }
     };
     struct MaterialDescriptorKeyHash
@@ -293,12 +294,13 @@ protected:
         {
             return reinterpret_cast<std::size_t>(k.tex0) ^
                    (reinterpret_cast<std::size_t>(k.tex1) << 1) ^
-                   (reinterpret_cast<std::size_t>(k.shadowMap) << 2);
+                   (reinterpret_cast<std::size_t>(k.shadowMap) << 2) ^
+                   (reinterpret_cast<std::size_t>(k.sampler) << 3);
         }
     };
     std::unordered_map<MaterialDescriptorKey, VkDescriptorSet, MaterialDescriptorKeyHash> _materialDescriptorCache[MAX_FRAMES_IN_FLIGHT];
 
-    VkDescriptorSet GetOrCreateMaterialDescriptorSet(VkImageView tex0, VkImageView tex1, VkImageView shadowMap);
+    VkDescriptorSet GetOrCreateMaterialDescriptorSet(VkImageView tex0, VkImageView tex1, VkImageView shadowMap, VkSampler sampler);
     void BindPipelineStateAndDescriptors(VkCommandBuffer cb, const PipelineKey& key, TextureVK* tex, TextureVK* tex1);
     void AllocateUniformSpace(uint32_t& outVS, uint32_t& outWorld, uint32_t& outPS);
 
@@ -307,7 +309,7 @@ protected:
     VkImageView _fallbackWhiteImageView = VK_NULL_HANDLE;
     VkImageView _fallbackWhiteArrayImageView = VK_NULL_HANDLE;
     VmaAllocation _fallbackWhiteAllocation = VK_NULL_HANDLE;
-    VkSampler _defaultSampler = VK_NULL_HANDLE;
+    VkSampler _samplers[4] = {VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE};
 
     // Dynamic buffer objects per frame in flight
     VkBuffer _vbo[MAX_FRAMES_IN_FLIGHT] = {VK_NULL_HANDLE, VK_NULL_HANDLE};
