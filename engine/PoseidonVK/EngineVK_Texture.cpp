@@ -60,13 +60,32 @@ void SurfaceInfoVK::Free(bool lastRef, int refValue)
         EngineVK* engine = static_cast<EngineVK*>(Poseidon::GEngine);
         if (engine && engine->_vmaAllocator)
         {
-            vkDestroyImageView(engine->_device, _imageView, nullptr);
-            vmaDestroyImage(engine->_vmaAllocator, _image, _allocation);
+            engine->DeferImageDestroy(_image, _imageView, _allocation);
         }
         _image = VK_NULL_HANDLE;
         _imageView = VK_NULL_HANDLE;
         _allocation = VK_NULL_HANDLE;
     }
+}
+
+void EngineVK::DeferImageDestroy(VkImage image, VkImageView view, VmaAllocation alloc)
+{
+    if (_device == VK_NULL_HANDLE || !_vmaAllocator)
+        return;
+    _deferredImageDestroys[_currentFrame].push_back({image, view, alloc});
+}
+
+void EngineVK::FlushDeferredImageDestroys(int frameSlot)
+{
+    auto& list = _deferredImageDestroys[frameSlot];
+    for (const auto& d : list)
+    {
+        if (d.view != VK_NULL_HANDLE)
+            vkDestroyImageView(_device, d.view, nullptr);
+        if (d.image != VK_NULL_HANDLE && _vmaAllocator)
+            vmaDestroyImage(_vmaAllocator, d.image, d.alloc);
+    }
+    list.clear();
 }
 
 TextureVK::TextureVK()

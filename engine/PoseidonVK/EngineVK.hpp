@@ -312,6 +312,16 @@ protected:
     VmaAllocation _fallbackWhiteAllocation = VK_NULL_HANDLE;
     VkSampler _samplers[8] = {};
 
+    struct DeferredImageDestroy
+    {
+        VkImage image = VK_NULL_HANDLE;
+        VkImageView view = VK_NULL_HANDLE;
+        VmaAllocation alloc = VK_NULL_HANDLE;
+    };
+    std::vector<DeferredImageDestroy> _deferredImageDestroys[MAX_FRAMES_IN_FLIGHT];
+    void DeferImageDestroy(VkImage image, VkImageView view, VmaAllocation alloc);
+    void FlushDeferredImageDestroys(int frameSlot);
+
     // Dynamic buffer objects per frame in flight
     VkBuffer _vbo[MAX_FRAMES_IN_FLIGHT] = {VK_NULL_HANDLE, VK_NULL_HANDLE};
     VmaAllocation _vboAllocation[MAX_FRAMES_IN_FLIGHT] = {VK_NULL_HANDLE, VK_NULL_HANDLE};

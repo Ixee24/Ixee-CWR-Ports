@@ -1032,6 +1032,11 @@ void EngineVK::ShutdownVulkan()
 
     for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
     {
+        FlushDeferredImageDestroys(i);
+    }
+
+    for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
+    {
         if (_inFlightFences[i]) vkDestroyFence(_device, _inFlightFences[i], nullptr);
         if (_imageAvailableSem[i]) vkDestroySemaphore(_device, _imageAvailableSem[i], nullptr);
     }

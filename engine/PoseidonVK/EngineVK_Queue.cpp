@@ -8,6 +8,7 @@
 #include <Poseidon/Graphics/Rendering/Lighting/Lights.hpp>
 #include <Poseidon/World/Scene/Camera/Camera.hpp>
 #include <Poseidon/Foundation/Platform/AppConfig.hpp>
+#include <cctype>
 #include <climits>
 #include <cstdio>
 #include <cstring>
@@ -250,18 +251,36 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
         {
             static int s_fqCloudLogs = 0;
             static std::unordered_set<uint32_t> s_seenCloudTex;
+            const char* cName = (triq._texture && triq._texture->GetName())
+                                    ? static_cast<const char*>(triq._texture->GetName())
+                                    : "";
+            auto containsICase = [](const char* hay, const char* needle) -> bool {
+                if (!hay || !*hay)
+                    return false;
+                const size_t nlen = std::strlen(needle);
+                for (const char* p = hay; *p; ++p)
+                {
+                    size_t k = 0;
+                    while (k < nlen && p[k] && std::tolower(static_cast<unsigned char>(p[k])) == needle[k])
+                        ++k;
+                    if (k == nlen)
+                        return true;
+                }
+                return false;
+            };
+            const bool isCloudName = containsICase(cName, "mrak") || containsICase(cName, "cloud");
             const bool isCloudSpec = ((triq._special & (NoZBuf | IsAlpha | IsAlphaFog)) == (NoZBuf | IsAlpha | IsAlphaFog)) &&
                                      !(triq._special & ClampU);
-            if (s_fqCloudLogs < 8 && isCloudSpec && triq._texture)
+            if (s_fqCloudLogs < 8 && triq._texture && (isCloudName || isCloudSpec))
             {
                 const uint32_t tid = triq._texture->_surface.GetCreationID();
                 if (s_seenCloudTex.insert(tid).second)
                 {
                     ++s_fqCloudLogs;
-                    const char* cName = triq._texture->GetName() ? static_cast<const char*>(triq._texture->GetName()) : "<dyn>";
+                    const char* logName = *cName ? cName : "<dyn>";
                     const int pfmt = triq._texture->_src ? static_cast<int>(triq._texture->_src->GetFormat()) : -1;
                     LOG_INFO(Graphics, "[FQ-CLOUD] tex={} fmt={} spec={:#x} idx={} sh={} bl={} dp={} cu={} pass={} w={} h={} mips={}",
-                             cName, pfmt, triq._special, n,
+                             logName, pfmt, triq._special, n,
                              static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
                              static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
                              static_cast<int>(key.desc.pass), triq._texture->_surface._w,

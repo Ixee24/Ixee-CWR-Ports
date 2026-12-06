@@ -89,6 +89,7 @@ void EngineVK::InitDraw(bool clear, PackedColor color)
     if (_frameOpen || !_vkReady) return;
 
     vkWaitForFences(_device, 1, &_inFlightFences[_currentFrame], VK_TRUE, UINT64_MAX);
+    FlushDeferredImageDestroys(_currentFrame);
 
     _queueNo._firstVertex = true;
     _queueNo._firstIndex = true;
@@ -661,6 +662,7 @@ bool EngineVK::ReadPixelsFromSwapchain(std::vector<uint8_t>& outRGBA, int& outW,
         return false;
 
     vkWaitForFences(_device, 1, &_inFlightFences[_currentFrame], VK_TRUE, UINT64_MAX);
+    FlushDeferredImageDestroys(_currentFrame);
 
     VkImage srcImage = _swapchainImages[_currentImageIndex];
     uint32_t width = _swapchainExtent.width;
