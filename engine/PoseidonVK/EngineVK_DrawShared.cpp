@@ -3,6 +3,7 @@
 #include <PoseidonVK/VertexBufferVK.hpp>
 #include <Poseidon/Graphics/Rendering/Shape/Shape.hpp>
 #include <Poseidon/Graphics/Rendering/Primitives/Poly.hpp>
+#include <Poseidon/Foundation/Platform/AppConfig.hpp>
 #include <cstdio>
 #include <unordered_set>
 
