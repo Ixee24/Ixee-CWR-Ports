@@ -69,10 +69,27 @@ struct RadialMenuState
     char actionLabels[kMaxRadialSlices][48] = {};
 };
 
+enum class MobileTouchLayout : uint8_t
+{
+    Foot = 0,
+    Driver,
+    Gunner,
+    Heli,
+    Plane,
+    Passenger,
+    CommandView,
+};
+
 extern VirtualButtonDef g_mobileButtons[];
 extern const int g_numMobileButtons;
 extern VirtualTouchRenderState g_mobileRenderState[32];
 extern bool g_mobileTouchControlsVisible;
+
+/// Returns the active touch layout for the player's current seat/camera context.
+MobileTouchLayout SDLInput_GetMobileTouchLayout();
+
+/// Returns the active virtual button array and count for the current touch layout.
+const VirtualButtonDef* SDLInput_GetActiveMobileButtons(int& outCount);
 
 extern const RadialSliceDef g_radialSlices[];
 extern const int g_numRadialSlices;

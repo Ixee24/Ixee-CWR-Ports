@@ -130,6 +130,24 @@ class SDLEventWindow
     void HandleEvents()
     {
         _resized = false;
+#ifdef __ANDROID__
+        static MobileTouchLayout sLastTouchLayout = MobileTouchLayout::Foot;
+        const MobileTouchLayout curLayout = SDLInput_GetMobileTouchLayout();
+        if (curLayout != sLastTouchLayout)
+        {
+            sLastTouchLayout = curLayout;
+            for (int i = 0; i < 32; ++i)
+            {
+                g_mobileRenderState[i].active = false;
+                g_mobileRenderState[i].toggled = false;
+            }
+            for (int i = 0; i < 10; ++i)
+            {
+                if (_touches[i].id != -1 && _touches[i].buttonId >= 0)
+                    _touches[i].buttonId = -1;
+            }
+        }
+#endif
         SDL_Event event;
         while (SDL_PollEvent(&event))
         {
@@ -361,13 +379,15 @@ class SDLEventWindow
                     {
                     float closestDist = 999.0f;
                     int closestBtn = -1;
-                    for (int i=0; i<g_numMobileButtons; ++i) {
-                        if (!inGameplay && g_mobileButtons[i].data != SDL_SCANCODE_ESCAPE) continue;
+                    int numMobileButtons = 0;
+                    const VirtualButtonDef* mobileButtons = SDLInput_GetActiveMobileButtons(numMobileButtons);
+                    for (int i=0; i<numMobileButtons; ++i) {
+                        if (!inGameplay && mobileButtons[i].data != SDL_SCANCODE_ESCAPE) continue;
                         
-                        float dx = (event.tfinger.x - g_mobileButtons[i].x) * _width / (float)_height;
-                        float dy = event.tfinger.y - g_mobileButtons[i].y;
+                        float dx = (event.tfinger.x - mobileButtons[i].x) * _width / (float)_height;
+                        float dy = event.tfinger.y - mobileButtons[i].y;
                         float distSq = dx*dx + dy*dy;
-                        if (distSq < g_mobileButtons[i].r * g_mobileButtons[i].r) {
+                        if (distSq < mobileButtons[i].r * mobileButtons[i].r) {
                             if (distSq < closestDist) {
                                 closestDist = distSq;
                                 closestBtn = i;
@@ -377,7 +397,7 @@ class SDLEventWindow
                     
                     if (closestBtn != -1) {
                         t->buttonId = closestBtn;
-                        int type = g_mobileButtons[closestBtn].type;
+                        int type = mobileButtons[closestBtn].type;
                         
                         g_mobileRenderState[closestBtn].active = true;
                         g_mobileRenderState[closestBtn].currX = event.tfinger.x;
@@ -388,10 +408,10 @@ class SDLEventWindow
                         else if (type == VB_FIRE_LOOK) { t->isLook = true; SDLInput_BufferKeyEvent(SDL_SCANCODE_LCTRL, true, Poseidon::Foundation::GlobalTickCount()); }
                         else if (type == VB_ADS_LOOK) { t->isLook = true; SDLInput_BufferMouseButton(1, true); }
                         else if (type == VB_ZOOM_LOOK) { t->isLook = true; SDLInput_BufferKeyEvent(SDL_SCANCODE_KP_PLUS, true, Poseidon::Foundation::GlobalTickCount()); }
-                        else if (type == VB_KEY) { SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[closestBtn].data, true, Poseidon::Foundation::GlobalTickCount()); }
+                        else if (type == VB_KEY) { SDLInput_BufferKeyEvent((SDL_Scancode)mobileButtons[closestBtn].data, true, Poseidon::Foundation::GlobalTickCount()); }
                         else if (type == VB_TOGGLE) {
                             g_mobileRenderState[closestBtn].toggled = !g_mobileRenderState[closestBtn].toggled;
-                            SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[closestBtn].data, g_mobileRenderState[closestBtn].toggled, Poseidon::Foundation::GlobalTickCount());
+                            SDLInput_BufferKeyEvent((SDL_Scancode)mobileButtons[closestBtn].data, g_mobileRenderState[closestBtn].toggled, Poseidon::Foundation::GlobalTickCount());
                         }
                         else if (type == VB_TAPHOLD) {
                             t->pressTimeMs = SDL_GetTicks();
@@ -442,20 +462,22 @@ class SDLEventWindow
                         SDLInput_BufferMouseButton(0, false);
                     }
 #ifdef __ANDROID__
-                    if (t->buttonId != -1) {
+                    int numMobileButtons = 0;
+                    const VirtualButtonDef* mobileButtons = SDLInput_GetActiveMobileButtons(numMobileButtons);
+                    if (t->buttonId >= 0 && t->buttonId < numMobileButtons) {
                         g_mobileRenderState[t->buttonId].active = false;
-                        int type = g_mobileButtons[t->buttonId].type;
+                        int type = mobileButtons[t->buttonId].type;
                         if (type == VB_FIRE_LOOK) SDLInput_BufferKeyEvent(SDL_SCANCODE_LCTRL, false, Poseidon::Foundation::GlobalTickCount());
                         else if (type == VB_ADS_LOOK) SDLInput_BufferMouseButton(1, false);
                         else if (type == VB_ZOOM_LOOK) SDLInput_BufferKeyEvent(SDL_SCANCODE_KP_PLUS, false, Poseidon::Foundation::GlobalTickCount());
-                        else if (type == VB_KEY) SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[t->buttonId].data, false, Poseidon::Foundation::GlobalTickCount());
+                        else if (type == VB_KEY) SDLInput_BufferKeyEvent((SDL_Scancode)mobileButtons[t->buttonId].data, false, Poseidon::Foundation::GlobalTickCount());
                         else if (type == VB_TAPHOLD) {
                             if (t->holdTriggered) {
-                                SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[t->buttonId].data2, false, Poseidon::Foundation::GlobalTickCount());
+                                SDLInput_BufferKeyEvent((SDL_Scancode)mobileButtons[t->buttonId].data2, false, Poseidon::Foundation::GlobalTickCount());
                             } else {
                                 auto ts = Poseidon::Foundation::GlobalTickCount();
-                                SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[t->buttonId].data, true, ts);
-                                SDLInput_BufferKeyEvent((SDL_Scancode)g_mobileButtons[t->buttonId].data, false, ts);
+                                SDLInput_BufferKeyEvent((SDL_Scancode)mobileButtons[t->buttonId].data, true, ts);
+                                SDLInput_BufferKeyEvent((SDL_Scancode)mobileButtons[t->buttonId].data, false, ts);
                             }
                         }
                         else if (type == VB_ACTION && !t->isMoving) {
@@ -504,10 +526,12 @@ class SDLEventWindow
                             const float aspect = (_width > 0 && _height > 0) ? _width / static_cast<float>(_height) : 1.0f;
                             SDLInput_UpdateRadialAimFromScreen(event.tfinger.x, event.tfinger.y, aspect);
                         }
-                        if (t->buttonId != -1) {
+                        int numMobileButtons = 0;
+                        const VirtualButtonDef* mobileButtons = SDLInput_GetActiveMobileButtons(numMobileButtons);
+                        if (t->buttonId >= 0 && t->buttonId < numMobileButtons) {
                             g_mobileRenderState[t->buttonId].currX = event.tfinger.x;
                             g_mobileRenderState[t->buttonId].currY = event.tfinger.y;
-                            const int bType = g_mobileButtons[t->buttonId].type;
+                            const int bType = mobileButtons[t->buttonId].type;
                             if ((bType == VB_RADIAL || bType == VB_SQUAD_RADIAL) && g_radialMenuState.open) {
                                 const float aspect = (_width > 0 && _height > 0) ? _width / static_cast<float>(_height) : 1.0f;
                                 // Scale drag delta by ~14% of screen height so a comfortable thumb swipe reaches any wedge.
@@ -535,10 +559,10 @@ class SDLEventWindow
                             float localX = distX;
                             float stickRadius = 0.125f;
 #ifdef __ANDROID__
-                            if (t->buttonId != -1) {
-                                localY = event.tfinger.y - g_mobileButtons[t->buttonId].y;
-                                localX = (event.tfinger.x - g_mobileButtons[t->buttonId].x) * (_width > 0 && _height > 0 ? _width / (float)_height : 1.0f);
-                                stickRadius = g_mobileButtons[t->buttonId].r > 0.01f ? g_mobileButtons[t->buttonId].r : 0.125f;
+                            if (t->buttonId >= 0 && t->buttonId < numMobileButtons) {
+                                localY = event.tfinger.y - mobileButtons[t->buttonId].y;
+                                localX = (event.tfinger.x - mobileButtons[t->buttonId].x) * (_width > 0 && _height > 0 ? _width / (float)_height : 1.0f);
+                                stickRadius = mobileButtons[t->buttonId].r > 0.01f ? mobileButtons[t->buttonId].r : 0.125f;
                             }
                             SDLInput_SetSyntheticLeftStick(localX / stickRadius, localY / stickRadius);
 #endif

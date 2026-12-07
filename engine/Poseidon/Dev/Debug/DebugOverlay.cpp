@@ -1798,8 +1798,10 @@ static void DrawMobileControls() {
     float h = io.DisplaySize.y;
     ImFont* font = ImGui::GetFont();
 
-    for (int i = 0; i < g_numMobileButtons; ++i) {
-        const auto& btn = g_mobileButtons[i];
+    int numButtons = 0;
+    const VirtualButtonDef* buttons = SDLInput_GetActiveMobileButtons(numButtons);
+    for (int i = 0; i < numButtons; ++i) {
+        const auto& btn = buttons[i];
         const auto& state = ::g_mobileRenderState[i];
 
         if (!inGameplay && btn.data != SDL_SCANCODE_ESCAPE)

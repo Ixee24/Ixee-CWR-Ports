@@ -119,31 +119,42 @@ def check_touch_odr(errors: list[str]) -> None:
         if struct_re.search(text):
             errors.append(f"ODR violation: duplicate VirtualButtonDef definition in {rel}")
 
-    # Verify touch layout bounds, array capacity (<= 32), and zero overlaps at 16:9 & 20:9
+    # Verify each touch layout's bounds, array capacity (<= 32), and zero overlaps at 16:9 & 20:9
     input_sdl = read_text("engine/Poseidon/Input/InputProcessingSdl.cpp")
+    layout_re = re.compile(
+        r'VirtualButtonDef\s+(\w+)\s*\[\s*\]\s*=\s*\{(.*?)\};',
+        re.DOTALL,
+    )
     btn_re = re.compile(
         r'\{\s*"([^"]+)"\s*,\s*([0-9.]+)f\s*,\s*([0-9.]+)f\s*,\s*([0-9.]+)f\s*,',
     )
-    buttons = [
-        (m.group(1), float(m.group(2)), float(m.group(3)), float(m.group(4)))
-        for m in btn_re.finditer(input_sdl)
-    ]
-    if not buttons:
-        errors.append("InputProcessingSdl.cpp: failed to parse g_mobileButtons[]")
+    layouts = list(layout_re.finditer(input_sdl))
+    if not layouts:
+        errors.append("InputProcessingSdl.cpp: failed to parse VirtualButtonDef[] layouts")
         return
-    if len(buttons) > 32:
-        errors.append(f"InputProcessingSdl.cpp: {len(buttons)} mobile buttons exceeds g_mobileRenderState[32]")
 
-    for aspect in (16.0 / 9.0, 20.0 / 9.0):
-        for i, (n1, x1, y1, r1) in enumerate(buttons):
-            if not (0.0 < x1 < 1.0 and 0.0 < y1 < 1.0):
-                errors.append(f"Touch button '{n1}' out of bounds: ({x1}, {y1})")
-            for n2, x2, y2, r2 in buttons[i + 1 :]:
-                dist = math.hypot((x1 - x2) * aspect, y1 - y2)
-                if dist < (r1 + r2) * 0.98:
-                    errors.append(
-                        f"Touch button overlap at aspect {aspect:.2f}: '{n1}' and '{n2}' (dist={dist:.3f} < {r1 + r2:.3f})"
-                    )
+    for lm in layouts:
+        layout_name = lm.group(1)
+        buttons = [
+            (m.group(1), float(m.group(2)), float(m.group(3)), float(m.group(4)))
+            for m in btn_re.finditer(lm.group(2))
+        ]
+        if not buttons:
+            errors.append(f"InputProcessingSdl.cpp: empty layout {layout_name}[]")
+            continue
+        if len(buttons) > 32:
+            errors.append(f"InputProcessingSdl.cpp: {layout_name} ({len(buttons)}) exceeds g_mobileRenderState[32]")
+
+        for aspect in (16.0 / 9.0, 20.0 / 9.0):
+            for i, (n1, x1, y1, r1) in enumerate(buttons):
+                if not (0.0 < x1 < 1.0 and 0.0 < y1 < 1.0):
+                    errors.append(f"{layout_name}: touch button '{n1}' out of bounds: ({x1}, {y1})")
+                for n2, x2, y2, r2 in buttons[i + 1 :]:
+                    dist = math.hypot((x1 - x2) * aspect, y1 - y2)
+                    if dist < (r1 + r2) * 0.98:
+                        errors.append(
+                            f"{layout_name}: touch button overlap at aspect {aspect:.2f}: '{n1}' and '{n2}' (dist={dist:.3f} < {r1 + r2:.3f})"
+                        )
 
 
 def check_poseidonvk_hygiene(errors: list[str]) -> None:

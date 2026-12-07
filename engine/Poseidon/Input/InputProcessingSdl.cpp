@@ -5,6 +5,7 @@
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_keycode.h>
 #include <Poseidon/World/World.hpp>
+#include <Poseidon/World/WorldInputContext.hpp>
 #include <Poseidon/Graphics/Core/Engine.hpp>
 
 #include <SDL3/SDL.h>
@@ -60,6 +61,148 @@ VirtualButtonDef g_mobileButtons[] = {
     {"ESC",      0.955f, 0.07f, 0.040f, VB_KEY,          SDL_SCANCODE_ESCAPE, 0},
 };
 extern const int g_numMobileButtons = sizeof(g_mobileButtons) / sizeof(g_mobileButtons[0]);
+
+static const VirtualButtonDef g_driverButtons[] = {
+    {"Steer",    0.13f,  0.72f, 0.125f, VB_WASD,         0, 0},
+    {"Turbo",    0.26f,  0.80f, 0.048f, VB_KEY,          SDL_SCANCODE_LSHIFT, 0},
+    {"Freelook", 0.10f,  0.44f, 0.052f, VB_LOOK,         SDL_SCANCODE_LALT, 0},
+    {"Fire",     0.81f,  0.72f, 0.080f, VB_FIRE_LOOK,    0, 0},
+    {"Zoom",     0.81f,  0.53f, 0.052f, VB_ZOOM_LOOK,    0, 0},
+    {"Weapon",   0.93f,  0.40f, 0.048f, VB_KEY,          SDL_SCANCODE_SPACE, 0},
+    {"Lights",   0.93f,  0.56f, 0.048f, VB_KEY,          SDL_SCANCODE_L, 0},
+    {"Action",   0.70f,  0.64f, 0.054f, VB_ACTION,       0, 0},
+    {"Squad",    0.775f, 0.07f, 0.044f, VB_SQUAD_RADIAL, 0, 0},
+    {"Radial",   0.880f, 0.07f, 0.044f, VB_RADIAL,       0, 0},
+    {"ESC",      0.955f, 0.07f, 0.040f, VB_KEY,          SDL_SCANCODE_ESCAPE, 0},
+};
+
+static const VirtualButtonDef g_gunnerButtons[] = {
+    {"Fire",     0.10f,  0.44f, 0.075f, VB_FIRE_LOOK,    0, 0},
+    {"Lock",     0.13f,  0.72f, 0.060f, VB_KEY,          SDL_SCANCODE_TAB, 0},
+    {"Freelook", 0.24f,  0.72f, 0.050f, VB_LOOK,         SDL_SCANCODE_LALT, 0},
+    {"Fire",     0.81f,  0.72f, 0.085f, VB_FIRE_LOOK,    0, 0},
+    {"Optics",   0.93f,  0.56f, 0.056f, VB_KEY,          SDL_SCANCODE_V, 0},
+    {"Zoom",     0.81f,  0.53f, 0.052f, VB_ZOOM_LOOK,    0, 0},
+    {"Action",   0.70f,  0.64f, 0.054f, VB_ACTION,       0, 0},
+    {"Reload",   0.93f,  0.40f, 0.048f, VB_KEY,          SDL_SCANCODE_R, 0},
+    {"Weapon",   0.93f,  0.25f, 0.048f, VB_KEY,          SDL_SCANCODE_SPACE, 0},
+    {"Squad",    0.775f, 0.07f, 0.044f, VB_SQUAD_RADIAL, 0, 0},
+    {"Radial",   0.880f, 0.07f, 0.044f, VB_RADIAL,       0, 0},
+    {"ESC",      0.955f, 0.07f, 0.040f, VB_KEY,          SDL_SCANCODE_ESCAPE, 0},
+};
+
+static const VirtualButtonDef g_heliButtons[] = {
+    {"Cyclic",   0.13f,  0.72f, 0.125f, VB_WASD,         0, 0},
+    {"Yaw L",    0.07f,  0.46f, 0.048f, VB_KEY,          SDL_SCANCODE_X, 0},
+    {"Yaw R",    0.18f,  0.46f, 0.048f, VB_KEY,          SDL_SCANCODE_C, 0},
+    {"Freelook", 0.26f,  0.80f, 0.048f, VB_LOOK,         SDL_SCANCODE_LALT, 0},
+    {"Up",       0.93f,  0.56f, 0.058f, VB_KEY,          SDL_SCANCODE_Q, 0},
+    {"Down",     0.93f,  0.76f, 0.058f, VB_KEY,          SDL_SCANCODE_Z, 0},
+    {"Fire",     0.81f,  0.72f, 0.080f, VB_FIRE_LOOK,    0, 0},
+    {"Zoom",     0.81f,  0.53f, 0.052f, VB_ZOOM_LOOK,    0, 0},
+    {"Lock",     0.70f,  0.78f, 0.050f, VB_KEY,          SDL_SCANCODE_TAB, 0},
+    {"Weapon",   0.93f,  0.38f, 0.048f, VB_KEY,          SDL_SCANCODE_SPACE, 0},
+    {"Action",   0.70f,  0.60f, 0.052f, VB_ACTION,       0, 0},
+    {"Squad",    0.775f, 0.07f, 0.044f, VB_SQUAD_RADIAL, 0, 0},
+    {"Radial",   0.880f, 0.07f, 0.044f, VB_RADIAL,       0, 0},
+    {"ESC",      0.955f, 0.07f, 0.040f, VB_KEY,          SDL_SCANCODE_ESCAPE, 0},
+};
+
+static const VirtualButtonDef g_planeButtons[] = {
+    {"Thr/Roll", 0.13f,  0.72f, 0.125f, VB_WASD,         0, 0},
+    {"Rud L",    0.07f,  0.46f, 0.048f, VB_KEY,          SDL_SCANCODE_X, 0},
+    {"Rud R",    0.18f,  0.46f, 0.048f, VB_KEY,          SDL_SCANCODE_C, 0},
+    {"Freelook", 0.26f,  0.80f, 0.048f, VB_LOOK,         SDL_SCANCODE_LALT, 0},
+    {"Pitch+",   0.93f,  0.56f, 0.058f, VB_KEY,          SDL_SCANCODE_Q, 0},
+    {"Pitch-",   0.93f,  0.76f, 0.058f, VB_KEY,          SDL_SCANCODE_Z, 0},
+    {"Fire",     0.81f,  0.72f, 0.080f, VB_FIRE_LOOK,    0, 0},
+    {"Zoom",     0.81f,  0.53f, 0.052f, VB_ZOOM_LOOK,    0, 0},
+    {"Lock",     0.70f,  0.78f, 0.050f, VB_KEY,          SDL_SCANCODE_TAB, 0},
+    {"Weapon",   0.93f,  0.38f, 0.048f, VB_KEY,          SDL_SCANCODE_SPACE, 0},
+    {"Action",   0.70f,  0.60f, 0.052f, VB_ACTION,       0, 0},
+    {"Squad",    0.775f, 0.07f, 0.044f, VB_SQUAD_RADIAL, 0, 0},
+    {"Radial",   0.880f, 0.07f, 0.044f, VB_RADIAL,       0, 0},
+    {"ESC",      0.955f, 0.07f, 0.040f, VB_KEY,          SDL_SCANCODE_ESCAPE, 0},
+};
+
+static const VirtualButtonDef g_passengerButtons[] = {
+    {"Freelook", 0.13f,  0.72f, 0.058f, VB_LOOK,         SDL_SCANCODE_LALT, 0},
+    {"Zoom",     0.88f,  0.58f, 0.054f, VB_ZOOM_LOOK,    0, 0},
+    {"Action",   0.88f,  0.76f, 0.060f, VB_ACTION,       0, 0},
+    {"Squad",    0.775f, 0.07f, 0.044f, VB_SQUAD_RADIAL, 0, 0},
+    {"Radial",   0.880f, 0.07f, 0.044f, VB_RADIAL,       0, 0},
+    {"ESC",      0.955f, 0.07f, 0.040f, VB_KEY,          SDL_SCANCODE_ESCAPE, 0},
+};
+
+static const VirtualButtonDef g_commandViewButtons[] = {
+    {"Pan",      0.13f,  0.72f, 0.125f, VB_WASD,         0, 0},
+    {"All",      0.10f,  0.44f, 0.052f, VB_KEY,          SDL_SCANCODE_GRAVE, 0},
+    {"Zoom+",    0.92f,  0.54f, 0.054f, VB_KEY,          SDL_SCANCODE_KP_PLUS, 0},
+    {"Zoom-",    0.92f,  0.72f, 0.054f, VB_KEY,          SDL_SCANCODE_KP_MINUS, 0},
+    {"Exit",     0.80f,  0.72f, 0.056f, VB_KEY,          SDL_SCANCODE_KP_PERIOD, 0},
+    {"Squad",    0.775f, 0.07f, 0.044f, VB_SQUAD_RADIAL, 0, 0},
+    {"Radial",   0.880f, 0.07f, 0.044f, VB_RADIAL,       0, 0},
+    {"ESC",      0.955f, 0.07f, 0.040f, VB_KEY,          SDL_SCANCODE_ESCAPE, 0},
+};
+
+MobileTouchLayout SDLInput_GetMobileTouchLayout()
+{
+    if (!GWorld)
+        return MobileTouchLayout::Foot;
+
+    if (GWorld->GetCameraType() == CamGroup && !GWorld->HasMap())
+        return MobileTouchLayout::CommandView;
+
+    const InputContextResolution res = ResolveGameplayInputContext(GWorld->PlayerOn());
+    if (res.seat == InputSeatContext::Cargo)
+        return MobileTouchLayout::Passenger;
+
+    switch (res.context)
+    {
+        case InputContext::CarDriver:
+        case InputContext::TankDriver:
+        case InputContext::ShipDriver:
+            return MobileTouchLayout::Driver;
+        case InputContext::TankGunner:
+        case InputContext::Gunner:
+            return MobileTouchLayout::Gunner;
+        case InputContext::HeliPilot:
+            return MobileTouchLayout::Heli;
+        case InputContext::PlanePilot:
+            return MobileTouchLayout::Plane;
+        default:
+            return MobileTouchLayout::Foot;
+    }
+}
+
+const VirtualButtonDef* SDLInput_GetActiveMobileButtons(int& outCount)
+{
+    switch (SDLInput_GetMobileTouchLayout())
+    {
+        case MobileTouchLayout::Driver:
+            outCount = static_cast<int>(sizeof(g_driverButtons) / sizeof(g_driverButtons[0]));
+            return g_driverButtons;
+        case MobileTouchLayout::Gunner:
+            outCount = static_cast<int>(sizeof(g_gunnerButtons) / sizeof(g_gunnerButtons[0]));
+            return g_gunnerButtons;
+        case MobileTouchLayout::Heli:
+            outCount = static_cast<int>(sizeof(g_heliButtons) / sizeof(g_heliButtons[0]));
+            return g_heliButtons;
+        case MobileTouchLayout::Plane:
+            outCount = static_cast<int>(sizeof(g_planeButtons) / sizeof(g_planeButtons[0]));
+            return g_planeButtons;
+        case MobileTouchLayout::Passenger:
+            outCount = static_cast<int>(sizeof(g_passengerButtons) / sizeof(g_passengerButtons[0]));
+            return g_passengerButtons;
+        case MobileTouchLayout::CommandView:
+            outCount = static_cast<int>(sizeof(g_commandViewButtons) / sizeof(g_commandViewButtons[0]));
+            return g_commandViewButtons;
+        case MobileTouchLayout::Foot:
+        default:
+            outCount = g_numMobileButtons;
+            return g_mobileButtons;
+    }
+}
 
 const RadialSliceDef g_radialSlices[] = {
     {"Map",      SDL_SCANCODE_M},
