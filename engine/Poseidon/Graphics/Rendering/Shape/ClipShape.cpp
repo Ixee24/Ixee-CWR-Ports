@@ -216,15 +216,13 @@ void FaceArray::Draw(const IAnimator* matSource, TLVertexTable& tlTable, const L
             if ((clipFlags & ClipUser0) && AppConfig::Instance().DevMode())
             {
                 static int s_clipUiLogs = 0;
-                if (s_clipUiLogs < 8)
+                if (s_clipUiLogs < 8 && GEngine)
                 {
                     ++s_clipUiLogs;
-                    if (FILE* f = std::fopen("poseidon_boot.log", "a"))
-                    {
-                        std::fprintf(f, "[CLIP-UI] culled andClip=0x%x spec=0x%x faces=%d\n", andClip, spec,
-                                     mesh.NFaces());
-                        std::fclose(f);
-                    }
+                    char buf[128];
+                    std::snprintf(buf, sizeof(buf), "[CLIP-UI] culled andClip=0x%x spec=0x%x faces=%d", andClip,
+                                  spec, mesh.NFaces());
+                    GEngine->DevBootLog(buf);
                 }
             }
 #endif

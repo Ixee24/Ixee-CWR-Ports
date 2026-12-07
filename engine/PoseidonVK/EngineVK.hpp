@@ -348,7 +348,7 @@ protected:
     int _prevFrameFlushQueues = 0;
     bool ShouldDevDumpFrame() const;
     void DevDumpLine(const char* line, bool isQueue = false);
-    void DevBootLog(const char* line);
+    void DevBootLog(const char* line) override;
     int _devLogAfterClear = 0;
 
     // Active Pass/Render State

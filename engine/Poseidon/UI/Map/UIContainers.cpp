@@ -671,16 +671,18 @@ void ControlsContainer::OnDraw(EntityAI* vehicle, float alpha)
             {
                 s_lastUiObjSig = sig;
                 ++s_uiObjLogs;
-                if (FILE* f = std::fopen("poseidon_boot.log", "a"))
+                if (GEngine)
                 {
-                    std::fprintf(f, "[UI-OBJ] n=%d fov=%.3f left=%.3f top=%.3f\n", _objects.Size(), fov, cam.Left(),
-                                 cam.Top());
+                    char buf[256];
+                    std::snprintf(buf, sizeof(buf), "[UI-OBJ] n=%d fov=%.3f left=%.3f top=%.3f", _objects.Size(),
+                                  fov, cam.Left(), cam.Top());
+                    GEngine->DevBootLog(buf);
                     for (int i = _objects.Size() - 1; i >= 0; i--)
                     {
-                        std::fprintf(f, "  [UI-OBJ.%d] idc=%d vis=%d\n", i, _objects[i]->IDC(),
-                                     _objects[i]->IsVisible() ? 1 : 0);
+                        std::snprintf(buf, sizeof(buf), "  [UI-OBJ.%d] idc=%d vis=%d", i, _objects[i]->IDC(),
+                                      _objects[i]->IsVisible() ? 1 : 0);
+                        GEngine->DevBootLog(buf);
                     }
-                    std::fclose(f);
                 }
             }
         }

@@ -285,7 +285,7 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
             static std::unordered_set<uint64_t> s_seenFQSky2;
             const bool isMultiQuadNoZ = (key.desc.depth == render::DepthMode::Disabled) &&
                                         (key.desc.blend == render::BlendMode::AlphaBlend) &&
-                                        (n > 6);
+                                        ((n > 6) || !(triq._special & ClampU));
             if (s_fqSky2Logs < 20 && isMultiQuadNoZ)
             {
                 const uint32_t tid = triq._texture ? triq._texture->_surface.GetCreationID() : 0;

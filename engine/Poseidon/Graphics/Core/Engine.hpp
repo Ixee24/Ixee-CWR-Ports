@@ -368,6 +368,7 @@ class Engine : public IGraphicsEngine
     ~Engine() override;
 
     virtual bool IsAbleToDraw() { return true; }
+    virtual void DevBootLog(const char* /*line*/) {}
     void Clear(bool clearZ = true, bool clear = true, PackedColor color = PackedColor(0)) override = 0;
     void DrawFinishTexts();
     virtual void InitDraw(bool clear = false, PackedColor color = PackedColor(0)); // Begin scene
