@@ -93,10 +93,17 @@ void EngineVK::DevDumpLine(const char* line, bool isQueue)
     VkBootLog(line);
 }
 
+void EngineVK::DevBootLog(const char* line)
+{
+    if (AppConfig::Instance().DevMode() && line)
+        VkBootLog(line);
+}
+
 #else
 static inline void VkBootLog(const char*) {}
 bool EngineVK::ShouldDevDumpFrame() const { return false; }
 void EngineVK::DevDumpLine(const char*, bool) {}
+void EngineVK::DevBootLog(const char*) {}
 #endif
 
 static VKAPI_ATTR VkBool32 VKAPI_CALL VkDebugCallback(

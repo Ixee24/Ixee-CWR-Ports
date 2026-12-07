@@ -279,12 +279,15 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
                     ++s_fqCloudLogs;
                     const char* logName = *cName ? cName : "<dyn>";
                     const int pfmt = triq._texture->_src ? static_cast<int>(triq._texture->_src->GetFormat()) : -1;
-                    LOG_INFO(Graphics, "[FQ-CLOUD] tex={} fmt={} spec={:#x} idx={} sh={} bl={} dp={} cu={} pass={} w={} h={} mips={}",
-                             logName, pfmt, triq._special, n,
-                             static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
-                             static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
-                             static_cast<int>(key.desc.pass), triq._texture->_surface._w,
-                             triq._texture->_surface._h, triq._texture->_surface._nMipmaps);
+                    char cbuf[256];
+                    std::snprintf(cbuf, sizeof(cbuf),
+                                  "[FQ-CLOUD] tex=%s fmt=%d spec=0x%x idx=%d sh=%d bl=%d dp=%d cu=%d pass=%d w=%d h=%d mips=%d",
+                                  logName, pfmt, triq._special, n,
+                                  static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
+                                  static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
+                                  static_cast<int>(key.desc.pass), triq._texture->_surface._w,
+                                  triq._texture->_surface._h, triq._texture->_surface._nMipmaps);
+                    DevBootLog(cbuf);
                 }
             }
 
@@ -292,10 +295,13 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
             if (s_fqT3dLogs < 8 && triq._texture && !triq._texture->_src && !(triq._special & NoZBuf))
             {
                 ++s_fqT3dLogs;
-                LOG_INFO(Graphics, "[FQ-T3D] idx={} spec={:#x} sh={} bl={} dp={} cu={} pass={} w={} h={}",
-                         n, triq._special, static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
-                         static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
-                         static_cast<int>(key.desc.pass), triq._texture->_surface._w, triq._texture->_surface._h);
+                char tbuf[256];
+                std::snprintf(tbuf, sizeof(tbuf),
+                              "[FQ-T3D] idx=%d spec=0x%x sh=%d bl=%d dp=%d cu=%d pass=%d w=%d h=%d",
+                              n, triq._special, static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
+                              static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
+                              static_cast<int>(key.desc.pass), triq._texture->_surface._w, triq._texture->_surface._h);
+                DevBootLog(tbuf);
             }
         }
 #endif

@@ -218,7 +218,9 @@ void EngineVK::NextFrame()
 
     vkQueuePresentKHR(_presentQueue, &presentInfo);
 
-    LOG_INFO(Graphics, "VK Frame summary: EmitDraw = {}, FlushQueue = {}", g_emitDrawCalls, g_flushQueueCalls);
+    static int s_summaryCounter = 0;
+    if ((s_summaryCounter++ % 120) == 0)
+        LOG_INFO(Graphics, "VK Frame summary: EmitDraw = {}, FlushQueue = {}", g_emitDrawCalls, g_flushQueueCalls);
     _prevFrameEmitDraws = g_emitDrawCalls;
     _prevFrameFlushQueues = g_flushQueueCalls;
     if (_devDumpingGameplay)
@@ -435,7 +437,10 @@ void EngineVK::Clear(bool clearZ, bool clear, PackedColor color)
         if (s_clearLogs < 5)
         {
             ++s_clearLogs;
-            LOG_INFO(Graphics, "[VK-CLEAR] clearZ={} clear={} stencil={}", clearZ, clear, _depthHasStencil);
+            char cbuf[128];
+            std::snprintf(cbuf, sizeof(cbuf), "[VK-CLEAR] clearZ=%d clear=%d stencil=%d",
+                          clearZ ? 1 : 0, clear ? 1 : 0, _depthHasStencil ? 1 : 0);
+            DevBootLog(cbuf);
         }
     }
 #endif
