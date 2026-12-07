@@ -17,6 +17,8 @@
 #include <Poseidon/Foundation/Math/Math3DP.hpp>
 #include <Poseidon/Foundation/Math/MathDefs.hpp>
 #include <Poseidon/Foundation/Memory/MemAlloc.hpp>
+#include <Poseidon/Foundation/Platform/AppConfig.hpp>
+#include <cstdio>
 
 extern bool DisableTextures;
 
@@ -210,6 +212,22 @@ void FaceArray::Draw(const IAnimator* matSource, TLVertexTable& tlTable, const L
         clipFlags &= tlTable.CheckClipping(*GScene->GetCamera(), clipFlags, andClip);
         if (andClip)
         {
+#ifdef __ANDROID__
+            if ((clipFlags & ClipUser0) && AppConfig::Instance().DevMode())
+            {
+                static int s_clipUiLogs = 0;
+                if (s_clipUiLogs < 8)
+                {
+                    ++s_clipUiLogs;
+                    if (FILE* f = std::fopen("poseidon_boot.log", "a"))
+                    {
+                        std::fprintf(f, "[CLIP-UI] culled andClip=0x%x spec=0x%x faces=%d\n", andClip, spec,
+                                     mesh.NFaces());
+                        std::fclose(f);
+                    }
+                }
+            }
+#endif
             return;
         }
     }

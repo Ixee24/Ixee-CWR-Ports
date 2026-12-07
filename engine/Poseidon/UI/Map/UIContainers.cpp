@@ -14,7 +14,9 @@
 #include <Poseidon/World/Scene/Camera/Camera.hpp>
 
 #include <Poseidon/Foundation/Algorithms/Qsort.hpp>
+#include <Poseidon/Foundation/Platform/AppConfig.hpp>
 #include <cmath>
+#include <cstdio>
 #include <mutex>
 #include <Poseidon/Foundation/Common/FltOpts.hpp>
 #include <Poseidon/Foundation/Containers/Array.hpp>
@@ -657,6 +659,32 @@ void ControlsContainer::OnDraw(EntityAI* vehicle, float alpha)
         cam.Adjust(GEngine);
         GScene->SetCamera(cam);
         GEngine->UpdateFrameCamera();
+#ifdef __ANDROID__
+        if (AppConfig::Instance().DevMode())
+        {
+            static int s_lastUiObjSig = -1;
+            int sig = _objects.Size() * 100003;
+            for (int i = _objects.Size() - 1; i >= 0; i--)
+                sig = sig * 31 + (_objects[i]->IDC() * 2 + (_objects[i]->IsVisible() ? 1 : 0));
+            static int s_uiObjLogs = 0;
+            if (s_uiObjLogs < 12 && sig != s_lastUiObjSig)
+            {
+                s_lastUiObjSig = sig;
+                ++s_uiObjLogs;
+                if (FILE* f = std::fopen("poseidon_boot.log", "a"))
+                {
+                    std::fprintf(f, "[UI-OBJ] n=%d fov=%.3f left=%.3f top=%.3f\n", _objects.Size(), fov, cam.Left(),
+                                 cam.Top());
+                    for (int i = _objects.Size() - 1; i >= 0; i--)
+                    {
+                        std::fprintf(f, "  [UI-OBJ.%d] idc=%d vis=%d\n", i, _objects[i]->IDC(),
+                                     _objects[i]->IsVisible() ? 1 : 0);
+                    }
+                    std::fclose(f);
+                }
+            }
+        }
+#endif
         for (int i = _objects.Size() - 1; i >= 0; i--)
         {
             if (_objects[i]->IsVisible())

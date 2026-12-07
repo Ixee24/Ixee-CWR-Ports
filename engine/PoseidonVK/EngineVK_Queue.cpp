@@ -281,6 +281,33 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
                 }
             }
 
+            static int s_fqSky2Logs = 0;
+            static std::unordered_set<uint64_t> s_seenFQSky2;
+            const bool isMultiQuadNoZ = (key.desc.depth == render::DepthMode::Disabled) &&
+                                        (key.desc.blend == render::BlendMode::AlphaBlend) &&
+                                        (n > 6);
+            if (s_fqSky2Logs < 20 && isMultiQuadNoZ)
+            {
+                const uint32_t tid = triq._texture ? triq._texture->_surface.GetCreationID() : 0;
+                const uint64_t sig = (static_cast<uint64_t>(tid) << 24) ^ static_cast<uint64_t>(triq._special);
+                if (s_seenFQSky2.insert(sig).second)
+                {
+                    ++s_fqSky2Logs;
+                    const char* logName = *cName ? cName : (triq._texture ? "<dyn>" : "<null>");
+                    const int pfmt = (triq._texture && triq._texture->_src)
+                                         ? static_cast<int>(triq._texture->_src->GetFormat())
+                                         : -1;
+                    char sbuf[256];
+                    std::snprintf(sbuf, sizeof(sbuf),
+                                  "[FQ-SKY2] tex=%s fmt=%d spec=0x%x idx=%d sh=%d bl=%d dp=%d cu=%d pass=%d",
+                                  logName, pfmt, triq._special, n,
+                                  static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
+                                  static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
+                                  static_cast<int>(key.desc.pass));
+                    DevBootLog(sbuf);
+                }
+            }
+
             if (_devLogAfterClear > 0)
             {
                 --_devLogAfterClear;

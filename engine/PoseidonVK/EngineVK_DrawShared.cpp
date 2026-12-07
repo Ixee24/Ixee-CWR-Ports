@@ -413,16 +413,16 @@ void EngineVK::EmitDraw(const render::frame::Draw& d)
                 }
             }
 
-            if (tex0 && d.descriptor.depth == render::DepthMode::Disabled)
+            if (tex0 && d.descriptor.blend != render::BlendMode::Opaque)
             {
                 static std::unordered_set<uint32_t> s_seenEDSky;
-                if (s_seenEDSky.size() < 15 && s_seenEDSky.insert(d.textures[0].id).second)
+                if (s_seenEDSky.size() < 25 && s_seenEDSky.insert(d.textures[0].id).second)
                 {
                     const char* tName = tex0->GetName() ? static_cast<const char*>(tex0->GetName()) : "<dyn>";
                     const int pfmt = tex0->_src ? static_cast<int>(tex0->_src->GetFormat()) : -1;
                     char sbuf[256];
                     std::snprintf(sbuf, sizeof(sbuf),
-                                  "[ED-SKY] tex=%s fmt=%d idx=%u sh=%d bl=%d dp=%d cu=%d pass=%d w=%d h=%d mips=%d",
+                                  "[ED-ALPHA] tex=%s fmt=%d idx=%u sh=%d bl=%d dp=%d cu=%d pass=%d w=%d h=%d mips=%d",
                                   tName, pfmt, d.indexCount, static_cast<int>(d.descriptor.shader),
                                   static_cast<int>(d.descriptor.blend), static_cast<int>(d.descriptor.depth),
                                   static_cast<int>(d.descriptor.cull), static_cast<int>(d.descriptor.pass),
