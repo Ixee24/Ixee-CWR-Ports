@@ -319,7 +319,15 @@ protected:
         VmaAllocation alloc = VK_NULL_HANDLE;
     };
     std::vector<DeferredImageDestroy> _deferredImageDestroys[MAX_FRAMES_IN_FLIGHT];
+    struct DeferredUploadDestroy
+    {
+        VkCommandBuffer cb = VK_NULL_HANDLE;
+        VkBuffer buffer = VK_NULL_HANDLE;
+        VmaAllocation alloc = VK_NULL_HANDLE;
+    };
+    std::vector<DeferredUploadDestroy> _deferredUploadDestroys[MAX_FRAMES_IN_FLIGHT];
     void DeferImageDestroy(VkImage image, VkImageView view, VmaAllocation alloc);
+    void DeferUploadDestroy(VkCommandBuffer cb, VkBuffer buffer, VmaAllocation alloc);
     void FlushDeferredImageDestroys(int frameSlot);
 
     // Dynamic buffer objects per frame in flight

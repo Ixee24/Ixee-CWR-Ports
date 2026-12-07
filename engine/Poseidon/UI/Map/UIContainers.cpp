@@ -665,7 +665,7 @@ void ControlsContainer::OnDraw(EntityAI* vehicle, float alpha)
             static int s_lastUiObjSig = -1;
             int sig = _objects.Size() * 100003;
             for (int i = _objects.Size() - 1; i >= 0; i--)
-                sig = sig * 31 + (_objects[i]->IDC() * 2 + (_objects[i]->IsVisible() ? 1 : 0));
+                sig ^= (_objects[i]->IDC() * 131 + (_objects[i]->IsVisible() ? 1 : 0));
             static int s_uiObjLogs = 0;
             if (s_uiObjLogs < 12 && sig != s_lastUiObjSig)
             {

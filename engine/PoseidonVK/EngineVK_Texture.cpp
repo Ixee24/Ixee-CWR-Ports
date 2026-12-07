@@ -75,6 +75,13 @@ void EngineVK::DeferImageDestroy(VkImage image, VkImageView view, VmaAllocation 
     _deferredImageDestroys[_currentFrame].push_back({image, view, alloc});
 }
 
+void EngineVK::DeferUploadDestroy(VkCommandBuffer cb, VkBuffer buffer, VmaAllocation alloc)
+{
+    if (_device == VK_NULL_HANDLE || !_vmaAllocator)
+        return;
+    _deferredUploadDestroys[_currentFrame].push_back({cb, buffer, alloc});
+}
+
 void EngineVK::FlushDeferredImageDestroys(int frameSlot)
 {
     auto& list = _deferredImageDestroys[frameSlot];
@@ -86,6 +93,16 @@ void EngineVK::FlushDeferredImageDestroys(int frameSlot)
             vmaDestroyImage(_vmaAllocator, d.image, d.alloc);
     }
     list.clear();
+
+    auto& ulist = _deferredUploadDestroys[frameSlot];
+    for (const auto& u : ulist)
+    {
+        if (u.cb != VK_NULL_HANDLE && _commandPool != VK_NULL_HANDLE)
+            vkFreeCommandBuffers(_device, _commandPool, 1, &u.cb);
+        if (u.buffer != VK_NULL_HANDLE && _vmaAllocator)
+            vmaDestroyBuffer(_vmaAllocator, u.buffer, u.alloc);
+    }
+    ulist.clear();
 }
 
 TextureVK::TextureVK()
@@ -471,9 +488,16 @@ int TextureVK::UploadToGPU(SurfaceInfoVK& surface, int levelMin)
         return -1;
     }
 
-    vkQueueWaitIdle(queue);
-    vkFreeCommandBuffers(device, pool, 1, &cb);
-    vmaDestroyBuffer(allocator, stagingBuffer, stagingAllocation);
+    if (engine->_frameOpen)
+    {
+        engine->DeferUploadDestroy(cb, stagingBuffer, stagingAllocation);
+    }
+    else
+    {
+        vkQueueWaitIdle(queue);
+        vkFreeCommandBuffers(device, pool, 1, &cb);
+        vmaDestroyBuffer(allocator, stagingBuffer, stagingAllocation);
+    }
 
     return totalSize;
 }
@@ -793,10 +817,16 @@ void TextureVK::UpdateRGBA(const void* rgba, uint32_t size)
     submitInfo.pCommandBuffers = &cb;
 
     vkQueueSubmit(queue, 1, &submitInfo, VK_NULL_HANDLE);
-    vkQueueWaitIdle(queue);
-
-    vkFreeCommandBuffers(device, pool, 1, &cb);
-    vmaDestroyBuffer(allocator, stagingBuffer, stagingAllocation);
+    if (engine->_frameOpen)
+    {
+        engine->DeferUploadDestroy(cb, stagingBuffer, stagingAllocation);
+    }
+    else
+    {
+        vkQueueWaitIdle(queue);
+        vkFreeCommandBuffers(device, pool, 1, &cb);
+        vmaDestroyBuffer(allocator, stagingBuffer, stagingAllocation);
+    }
 }
 
 Poseidon::AbstractMipmapLevel& TextureVK::AMipmap(int level)
