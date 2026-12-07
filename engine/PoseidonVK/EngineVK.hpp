@@ -349,6 +349,7 @@ protected:
     bool ShouldDevDumpFrame() const;
     void DevDumpLine(const char* line, bool isQueue = false);
     void DevBootLog(const char* line);
+    int _devLogAfterClear = 0;
 
     // Active Pass/Render State
     PassId _activePassId = PassId::ScreenSpace;

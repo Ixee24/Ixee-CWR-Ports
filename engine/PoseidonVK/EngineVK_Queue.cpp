@@ -254,24 +254,10 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
             const char* cName = (triq._texture && triq._texture->GetName())
                                     ? static_cast<const char*>(triq._texture->GetName())
                                     : "";
-            auto containsICase = [](const char* hay, const char* needle) -> bool {
-                if (!hay || !*hay)
-                    return false;
-                const size_t nlen = std::strlen(needle);
-                for (const char* p = hay; *p; ++p)
-                {
-                    size_t k = 0;
-                    while (k < nlen && p[k] && std::tolower(static_cast<unsigned char>(p[k])) == needle[k])
-                        ++k;
-                    if (k == nlen)
-                        return true;
-                }
-                return false;
-            };
-            const bool isCloudName = containsICase(cName, "mrak") || containsICase(cName, "cloud");
-            const bool isCloudSpec = ((triq._special & (NoZBuf | IsAlpha | IsAlphaFog)) == (NoZBuf | IsAlpha | IsAlphaFog)) &&
-                                     !(triq._special & ClampU);
-            if (s_fqCloudLogs < 8 && triq._texture && (isCloudName || isCloudSpec))
+            const bool isSkyOrCloudSpec =
+                (_frameNumber > 60) &&
+                ((triq._special & (NoZBuf | IsAlpha | IsAlphaFog)) == (NoZBuf | IsAlpha | IsAlphaFog));
+            if (s_fqCloudLogs < 15 && triq._texture && isSkyOrCloudSpec)
             {
                 const uint32_t tid = triq._texture->_surface.GetCreationID();
                 if (s_seenCloudTex.insert(tid).second)
@@ -281,7 +267,7 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
                     const int pfmt = triq._texture->_src ? static_cast<int>(triq._texture->_src->GetFormat()) : -1;
                     char cbuf[256];
                     std::snprintf(cbuf, sizeof(cbuf),
-                                  "[FQ-CLOUD] tex=%s fmt=%d spec=0x%x idx=%d sh=%d bl=%d dp=%d cu=%d pass=%d w=%d h=%d mips=%d",
+                                  "[FQ-SKY] tex=%s fmt=%d spec=0x%x idx=%d sh=%d bl=%d dp=%d cu=%d pass=%d w=%d h=%d mips=%d",
                                   logName, pfmt, triq._special, n,
                                   static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
                                   static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
@@ -291,16 +277,16 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
                 }
             }
 
-            static int s_fqT3dLogs = 0;
-            if (s_fqT3dLogs < 8 && triq._texture && !triq._texture->_src && !(triq._special & NoZBuf))
+            if (_devLogAfterClear > 0)
             {
-                ++s_fqT3dLogs;
+                --_devLogAfterClear;
+                const char* logName = *cName ? cName : (triq._texture ? "<dyn>" : "<null>");
                 char tbuf[256];
                 std::snprintf(tbuf, sizeof(tbuf),
-                              "[FQ-T3D] idx=%d spec=0x%x sh=%d bl=%d dp=%d cu=%d pass=%d w=%d h=%d",
-                              n, triq._special, static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
-                              static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
-                              static_cast<int>(key.desc.pass), triq._texture->_surface._w, triq._texture->_surface._h);
+                              "[UI3D-FQ] tex=%s idx=%d spec=0x%x sh=%d bl=%d dp=%d cu=%d pass=%d",
+                              logName, n, triq._special, static_cast<int>(key.desc.shader),
+                              static_cast<int>(key.desc.blend), static_cast<int>(key.desc.depth),
+                              static_cast<int>(key.desc.cull), static_cast<int>(key.desc.pass));
                 DevBootLog(tbuf);
             }
         }

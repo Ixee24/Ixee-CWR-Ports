@@ -389,6 +389,21 @@ void EngineVK::EmitDraw(const render::frame::Draw& d)
                 }
             }
         }
+#ifdef __ANDROID__
+        if (_devLogAfterClear > 0 && AppConfig::Instance().DevMode())
+        {
+            --_devLogAfterClear;
+            const char* tName = (tex0 && tex0->GetName()) ? static_cast<const char*>(tex0->GetName()) : (tex0 ? "<dyn>" : "<null>");
+            char ubuf[256];
+            std::snprintf(ubuf, sizeof(ubuf),
+                          "[UI3D-ED] tex=%s idx=%u sh=%d bl=%d dp=%d cu=%d pass=%d vao=%u",
+                          tName, d.indexCount, static_cast<int>(d.descriptor.shader),
+                          static_cast<int>(d.descriptor.blend), static_cast<int>(d.descriptor.depth),
+                          static_cast<int>(d.descriptor.cull), static_cast<int>(d.descriptor.pass),
+                          d.mesh.vao);
+            DevBootLog(ubuf);
+        }
+#endif
         VkBuffer vertexBuffers[] = {useDyn ? vbuf->_activeVbo : vbuf->_vbo};
         VkDeviceSize offsets[] = {useDyn ? vbuf->_activeVboOffset : 0};
         vkCmdBindVertexBuffers(cb, 0, 1, vertexBuffers, offsets);
