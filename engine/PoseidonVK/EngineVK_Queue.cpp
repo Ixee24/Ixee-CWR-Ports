@@ -255,7 +255,6 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
                                     ? static_cast<const char*>(triq._texture->GetName())
                                     : "";
             const bool isSkyOrCloudSpec =
-                (_frameNumber > 60) &&
                 ((triq._special & (NoZBuf | IsAlpha | IsAlphaFog)) == (NoZBuf | IsAlpha | IsAlphaFog));
             if (s_fqCloudLogs < 15 && triq._texture && isSkyOrCloudSpec)
             {
