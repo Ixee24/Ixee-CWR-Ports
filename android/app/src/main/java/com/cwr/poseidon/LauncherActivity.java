@@ -30,7 +30,10 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 public class LauncherActivity extends Activity {
     private static final String PREFS_NAME = "CWR_Prefs";
@@ -142,7 +145,7 @@ public class LauncherActivity extends Activity {
         copyLogsBtn.setText("Copy Logs");
         copyLogsBtn.setOnClickListener(v -> copyLogs());
         Button exportLogsBtn = new Button(this);
-        exportLogsBtn.setText("Export .txt");
+        exportLogsBtn.setText("Export .zip");
         exportLogsBtn.setOnClickListener(v -> exportLogs());
         logBtnRow.addView(refreshLogsBtn);
         logBtnRow.addView(copyLogsBtn);
@@ -256,8 +259,8 @@ public class LauncherActivity extends Activity {
         } else if (requestCode == REQ_EXPORT_LOG && resultCode == RESULT_OK && data != null && data.getData() != null) {
             try (OutputStream os = getContentResolver().openOutputStream(data.getData())) {
                 if (os != null) {
-                    os.write(mLogOutput.getText().toString().getBytes(StandardCharsets.UTF_8));
-                    Toast.makeText(this, "Exported logs to .txt", Toast.LENGTH_SHORT).show();
+                    writeLogsZip(os);
+                    Toast.makeText(this, "Exported logs to .zip", Toast.LENGTH_SHORT).show();
                 }
             } catch (Exception e) {
                 Toast.makeText(this, "Failed to export logs: " + e.getMessage(), Toast.LENGTH_LONG).show();
@@ -365,10 +368,20 @@ public class LauncherActivity extends Activity {
         return out.toString();
     }
 
-    private String readLogcat(int maxLines) {
+    private String readLogcat(int maxLines, String... extraArgs) {
         StringBuilder out = new StringBuilder();
         try {
-            Process proc = new ProcessBuilder("logcat", "-d", "-v", "time", "-t", String.valueOf(maxLines))
+            List<String> cmd = new ArrayList<>();
+            cmd.add("logcat");
+            cmd.add("-d");
+            cmd.add("-v");
+            cmd.add("time");
+            cmd.add("-t");
+            cmd.add(String.valueOf(maxLines));
+            for (String arg : extraArgs) {
+                cmd.add(arg);
+            }
+            Process proc = new ProcessBuilder(cmd)
                     .redirectErrorStream(true)
                     .start();
             try (BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
@@ -384,6 +397,48 @@ public class LauncherActivity extends Activity {
         return out.toString();
     }
 
+    private void writeZipTextEntry(ZipOutputStream zos, String name, String content) throws Exception {
+        zos.putNextEntry(new ZipEntry(name));
+        zos.write(content.getBytes(StandardCharsets.UTF_8));
+        zos.closeEntry();
+    }
+
+    private void writeZipFileEntry(ZipOutputStream zos, String name, File file) throws Exception {
+        if (!file.exists()) {
+            return;
+        }
+        zos.putNextEntry(new ZipEntry(name));
+        byte[] buf = new byte[8192];
+        try (FileInputStream fis = new FileInputStream(file)) {
+            int n;
+            while ((n = fis.read(buf)) > 0) {
+                zos.write(buf, 0, n);
+            }
+        }
+        zos.closeEntry();
+    }
+
+    private void writeLogsZip(OutputStream os) throws Exception {
+        try (ZipOutputStream zos = new ZipOutputStream(os)) {
+            writeZipFileEntry(zos, "poseidon_boot.log", new File(getFilesDir(), "Poseidon/poseidon_boot.log"));
+            writeZipFileEntry(zos, "java_crash.log", new File(getFilesDir(), "Poseidon/java_crash.log"));
+            writeZipTextEntry(zos, "logcat_full.txt", readLogcat(10000));
+            writeZipTextEntry(zos, "logcat_app_gpu.txt",
+                    readLogcat(10000, "-s", "poseidon", "VulkanValidation", "AdrenoVK-0", "DEBUG", "libc"));
+
+            StringBuilder info = new StringBuilder();
+            info.append("Model: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
+            info.append("Hardware/Board: ").append(Build.HARDWARE).append(" / ").append(Build.BOARD).append('\n');
+            info.append("Android: ").append(Build.VERSION.RELEASE).append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n");
+            info.append("ABIs: ").append(Arrays.toString(Build.SUPPORTED_ABIS)).append('\n');
+            info.append("NoSplash: ").append(mNoSplashCheck != null && mNoSplashCheck.isChecked()).append('\n');
+            info.append("DevMode: ").append(mDevCheck != null && mDevCheck.isChecked()).append('\n');
+            info.append("UseVulkan: ").append(mUseVulkanCheck != null && mUseVulkanCheck.isChecked()).append('\n');
+            info.append("ExtraArgs: ").append(mExtraArgsInput != null ? mExtraArgsInput.getText().toString() : "").append('\n');
+            writeZipTextEntry(zos, "device_info.txt", info.toString());
+        }
+    }
+
     private void copyLogs() {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
@@ -396,8 +451,8 @@ public class LauncherActivity extends Activity {
         try {
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType("text/plain");
-            intent.putExtra(Intent.EXTRA_TITLE, "poseidon_logs.txt");
+            intent.setType("application/zip");
+            intent.putExtra(Intent.EXTRA_TITLE, "poseidon_logs.zip");
             startActivityForResult(intent, REQ_EXPORT_LOG);
         } catch (Exception e) {
             Toast.makeText(this, "Unable to open file saver: " + e.getMessage(), Toast.LENGTH_LONG).show();
