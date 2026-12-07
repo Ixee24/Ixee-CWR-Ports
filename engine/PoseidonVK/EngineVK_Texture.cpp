@@ -3,6 +3,9 @@
 #include <PoseidonVK/EngineVK.hpp>
 #include <Poseidon/Core/Application.hpp>
 #include <Poseidon/Graphics/Core/MipmapLayout.hpp>
+#include <Poseidon/Graphics/Textures/PAADecoder.hpp>
+#include <Poseidon/IO/FileServer.hpp>
+#include <Poseidon/IO/Streams/QBStream.hpp>
 #include "../../../thirdparty/bcdec.h"
 #include <algorithm>
 #include <vector>
@@ -526,7 +529,28 @@ void TextureVK::MemoryReleased()
 
 Poseidon::AlphaStats::Kind TextureVK::ScanTopMipAlphaClass()
 {
-    return Poseidon::AlphaStats::Opaque;
+    if (!_src)
+        return Poseidon::AlphaStats::Opaque;
+
+    QIFStream in;
+    GFileServer->Open(in, Name());
+    const int size = in.fail() ? 0 : in.rest();
+    if (size <= 0)
+        return Poseidon::AlphaStats::Opaque;
+
+    std::vector<char> fileData(static_cast<size_t>(size));
+    in.read(fileData.data(), size);
+
+    const char* name = Name();
+    const size_t len = name ? std::strlen(name) : 0;
+    const bool isPaa = len >= 4 && (name[len - 1] == 'a' || name[len - 1] == 'A');
+
+    const Poseidon::DecodedImage img = Poseidon::DecodePAABuffer(fileData.data(), static_cast<size_t>(size), isPaa);
+    if (!img.valid())
+        return Poseidon::AlphaStats::Opaque;
+
+    return Poseidon::ClassifyAlpha(img.rgba.data(), static_cast<size_t>(img.width) * static_cast<size_t>(img.height))
+        .kind;
 }
 
 int TextureVK::TotalSize(int levelMin) const
@@ -839,6 +863,28 @@ const Poseidon::AbstractMipmapLevel& TextureVK::AMipmap(int level) const
     return _mipmaps[level];
 }
 
-Poseidon::AlphaStats::Kind TextureVK::GetAlphaClass() { return Poseidon::AlphaStats::Opaque; }
+Poseidon::AlphaStats::Kind TextureVK::GetAlphaClass()
+{
+    if (_alphaClass >= 0)
+        return static_cast<Poseidon::AlphaStats::Kind>(_alphaClass);
+
+    Poseidon::AlphaStats::Kind kind = Poseidon::AlphaStats::Opaque;
+    if (_src)
+    {
+        const bool hasAlpha = _src->IsAlpha();
+        const bool chroma = _src->IsTransparent();
+        const bool oneBit = _src->GetFormat() == PacDXT1;
+        Poseidon::AlphaStats decoded;
+        const Poseidon::AlphaStats* decodedPtr = nullptr;
+        if (hasAlpha && !oneBit)
+        {
+            decoded.kind = ScanTopMipAlphaClass();
+            decodedPtr = &decoded;
+        }
+        kind = Poseidon::ClassifyTextureAlpha(hasAlpha, chroma, oneBit, decodedPtr);
+    }
+    _alphaClass = static_cast<signed char>(kind);
+    return kind;
+}
 
 } // namespace Poseidon
