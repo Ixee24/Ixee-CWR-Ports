@@ -413,7 +413,7 @@ void EngineVK::EmitDraw(const render::frame::Draw& d)
                 }
             }
 
-            if (tex0 && d.descriptor.depth == render::DepthMode::Disabled && d.descriptor.blend == render::BlendMode::AlphaBlend)
+            if (tex0 && d.descriptor.depth == render::DepthMode::Disabled)
             {
                 static std::unordered_set<uint32_t> s_seenEDSky;
                 if (s_seenEDSky.size() < 15 && s_seenEDSky.insert(d.textures[0].id).second)

@@ -249,28 +249,34 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
 #ifdef __ANDROID__
         if (AppConfig::Instance().DevMode())
         {
-            static int s_fqCloudLogs = 0;
-            static std::unordered_set<uint32_t> s_seenCloudTex;
+            static int s_fq3dLogs = 0;
+            static std::unordered_set<uint64_t> s_seenFQ3D;
             const char* cName = (triq._texture && triq._texture->GetName())
                                     ? static_cast<const char*>(triq._texture->GetName())
                                     : "";
-            const bool isSkyOrCloudSpec = ((triq._special & (NoZBuf | IsAlpha)) == (NoZBuf | IsAlpha));
-            if (s_fqCloudLogs < 25 && triq._texture && isSkyOrCloudSpec)
+            const bool isNon2DUI = (key.desc.depth != render::DepthMode::Disabled) ||
+                                   (key.desc.blend != render::BlendMode::AlphaBlend);
+            if (s_fq3dLogs < 40 && isNon2DUI)
             {
-                const uint32_t tid = triq._texture->_surface.GetCreationID();
-                if (s_seenCloudTex.insert(tid).second)
+                const uint32_t tid = triq._texture ? triq._texture->_surface.GetCreationID() : 0;
+                const uint64_t sig = (static_cast<uint64_t>(tid) << 24) ^ static_cast<uint64_t>(triq._special);
+                if (s_seenFQ3D.insert(sig).second)
                 {
-                    ++s_fqCloudLogs;
-                    const char* logName = *cName ? cName : "<dyn>";
-                    const int pfmt = triq._texture->_src ? static_cast<int>(triq._texture->_src->GetFormat()) : -1;
+                    ++s_fq3dLogs;
+                    const char* logName = *cName ? cName : (triq._texture ? "<dyn>" : "<null>");
+                    const int pfmt = (triq._texture && triq._texture->_src)
+                                         ? static_cast<int>(triq._texture->_src->GetFormat())
+                                         : -1;
+                    const int tw = triq._texture ? triq._texture->_surface._w : 0;
+                    const int th = triq._texture ? triq._texture->_surface._h : 0;
+                    const int tm = triq._texture ? triq._texture->_surface._nMipmaps : 0;
                     char cbuf[256];
                     std::snprintf(cbuf, sizeof(cbuf),
-                                  "[FQ-SKY] tex=%s fmt=%d spec=0x%x idx=%d sh=%d bl=%d dp=%d cu=%d pass=%d w=%d h=%d mips=%d",
+                                  "[FQ-3D] tex=%s fmt=%d spec=0x%x idx=%d sh=%d bl=%d dp=%d cu=%d pass=%d w=%d h=%d mips=%d",
                                   logName, pfmt, triq._special, n,
                                   static_cast<int>(key.desc.shader), static_cast<int>(key.desc.blend),
                                   static_cast<int>(key.desc.depth), static_cast<int>(key.desc.cull),
-                                  static_cast<int>(key.desc.pass), triq._texture->_surface._w,
-                                  triq._texture->_surface._h, triq._texture->_surface._nMipmaps);
+                                  static_cast<int>(key.desc.pass), tw, th, tm);
                     DevBootLog(cbuf);
                 }
             }
