@@ -254,9 +254,8 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
             const char* cName = (triq._texture && triq._texture->GetName())
                                     ? static_cast<const char*>(triq._texture->GetName())
                                     : "";
-            const bool isSkyOrCloudSpec =
-                ((triq._special & (NoZBuf | IsAlpha | IsAlphaFog)) == (NoZBuf | IsAlpha | IsAlphaFog));
-            if (s_fqCloudLogs < 15 && triq._texture && isSkyOrCloudSpec)
+            const bool isSkyOrCloudSpec = ((triq._special & (NoZBuf | IsAlpha)) == (NoZBuf | IsAlpha));
+            if (s_fqCloudLogs < 25 && triq._texture && isSkyOrCloudSpec)
             {
                 const uint32_t tid = triq._texture->_surface.GetCreationID();
                 if (s_seenCloudTex.insert(tid).second)
@@ -279,14 +278,22 @@ void EngineVK::FlushQueue(QueueVK& queue, int index)
             if (_devLogAfterClear > 0)
             {
                 --_devLogAfterClear;
-                const char* logName = *cName ? cName : (triq._texture ? "<dyn>" : "<null>");
-                char tbuf[256];
-                std::snprintf(tbuf, sizeof(tbuf),
-                              "[UI3D-FQ] tex=%s idx=%d spec=0x%x sh=%d bl=%d dp=%d cu=%d pass=%d",
-                              logName, n, triq._special, static_cast<int>(key.desc.shader),
-                              static_cast<int>(key.desc.blend), static_cast<int>(key.desc.depth),
-                              static_cast<int>(key.desc.cull), static_cast<int>(key.desc.pass));
-                DevBootLog(tbuf);
+                static std::unordered_set<uint64_t> s_seenUI3DFQ;
+                const uint32_t tid = triq._texture ? triq._texture->_surface.GetCreationID() : 0;
+                const uint64_t sig = (static_cast<uint64_t>(tid) << 24) ^
+                                     (static_cast<uint64_t>(triq._special) << 8) ^
+                                     static_cast<uint64_t>(n);
+                if (s_seenUI3DFQ.size() < 35 && s_seenUI3DFQ.insert(sig).second)
+                {
+                    const char* logName = *cName ? cName : (triq._texture ? "<dyn>" : "<null>");
+                    char tbuf[256];
+                    std::snprintf(tbuf, sizeof(tbuf),
+                                  "[UI3D-FQ] tex=%s idx=%d spec=0x%x sh=%d bl=%d dp=%d cu=%d pass=%d",
+                                  logName, n, triq._special, static_cast<int>(key.desc.shader),
+                                  static_cast<int>(key.desc.blend), static_cast<int>(key.desc.depth),
+                                  static_cast<int>(key.desc.cull), static_cast<int>(key.desc.pass));
+                    DevBootLog(tbuf);
+                }
             }
         }
 #endif

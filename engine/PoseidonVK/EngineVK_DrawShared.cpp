@@ -390,18 +390,46 @@ void EngineVK::EmitDraw(const render::frame::Draw& d)
             }
         }
 #ifdef __ANDROID__
-        if (_devLogAfterClear > 0 && AppConfig::Instance().DevMode())
+        if (AppConfig::Instance().DevMode())
         {
-            --_devLogAfterClear;
-            const char* tName = (tex0 && tex0->GetName()) ? static_cast<const char*>(tex0->GetName()) : (tex0 ? "<dyn>" : "<null>");
-            char ubuf[256];
-            std::snprintf(ubuf, sizeof(ubuf),
-                          "[UI3D-ED] tex=%s idx=%u sh=%d bl=%d dp=%d cu=%d pass=%d vao=%u",
-                          tName, d.indexCount, static_cast<int>(d.descriptor.shader),
-                          static_cast<int>(d.descriptor.blend), static_cast<int>(d.descriptor.depth),
-                          static_cast<int>(d.descriptor.cull), static_cast<int>(d.descriptor.pass),
-                          d.mesh.vao);
-            DevBootLog(ubuf);
+            if (_devLogAfterClear > 0)
+            {
+                --_devLogAfterClear;
+                static std::unordered_set<uint64_t> s_seenUI3DED;
+                const uint64_t sig = (static_cast<uint64_t>(d.textures[0].id) << 24) ^
+                                     (static_cast<uint64_t>(d.mesh.vao) << 8) ^
+                                     static_cast<uint64_t>(d.indexCount);
+                if (s_seenUI3DED.size() < 35 && s_seenUI3DED.insert(sig).second)
+                {
+                    const char* tName = (tex0 && tex0->GetName()) ? static_cast<const char*>(tex0->GetName()) : (tex0 ? "<dyn>" : "<null>");
+                    char ubuf[256];
+                    std::snprintf(ubuf, sizeof(ubuf),
+                                  "[UI3D-ED] tex=%s idx=%u sh=%d bl=%d dp=%d cu=%d pass=%d vao=%u",
+                                  tName, d.indexCount, static_cast<int>(d.descriptor.shader),
+                                  static_cast<int>(d.descriptor.blend), static_cast<int>(d.descriptor.depth),
+                                  static_cast<int>(d.descriptor.cull), static_cast<int>(d.descriptor.pass),
+                                  d.mesh.vao);
+                    DevBootLog(ubuf);
+                }
+            }
+
+            if (tex0 && d.descriptor.depth == render::DepthMode::Disabled && d.descriptor.blend == render::BlendMode::Alpha)
+            {
+                static std::unordered_set<uint32_t> s_seenEDSky;
+                if (s_seenEDSky.size() < 15 && s_seenEDSky.insert(d.textures[0].id).second)
+                {
+                    const char* tName = tex0->GetName() ? static_cast<const char*>(tex0->GetName()) : "<dyn>";
+                    const int pfmt = tex0->_src ? static_cast<int>(tex0->_src->GetFormat()) : -1;
+                    char sbuf[256];
+                    std::snprintf(sbuf, sizeof(sbuf),
+                                  "[ED-SKY] tex=%s fmt=%d idx=%u sh=%d bl=%d dp=%d cu=%d pass=%d w=%d h=%d mips=%d",
+                                  tName, pfmt, d.indexCount, static_cast<int>(d.descriptor.shader),
+                                  static_cast<int>(d.descriptor.blend), static_cast<int>(d.descriptor.depth),
+                                  static_cast<int>(d.descriptor.cull), static_cast<int>(d.descriptor.pass),
+                                  tex0->_surface._w, tex0->_surface._h, tex0->_surface._nMipmaps);
+                    DevBootLog(sbuf);
+                }
+            }
         }
 #endif
         VkBuffer vertexBuffers[] = {useDyn ? vbuf->_activeVbo : vbuf->_vbo};

@@ -441,9 +441,9 @@ void EngineVK::Clear(bool clearZ, bool clear, PackedColor color)
             std::snprintf(cbuf, sizeof(cbuf), "[VK-CLEAR] clearZ=%d clear=%d stencil=%d",
                           clearZ ? 1 : 0, clear ? 1 : 0, _depthHasStencil ? 1 : 0);
             DevBootLog(cbuf);
-            if (clearZ && !clear)
-                _devLogAfterClear = 25;
         }
+        if (clearZ && !clear)
+            _devLogAfterClear = 25;
     }
 #endif
 }
