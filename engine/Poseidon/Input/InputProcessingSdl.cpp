@@ -1017,13 +1017,14 @@ void ProcessJoystick_SDL()
         }
     }
 
+    const bool aForHold = sGamepad && inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_SOUTH) != 0;
     const bool lbForHold = sGamepad && inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) != 0;
     const bool rbForHold = sGamepad && inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) != 0;
     const bool squadSubOpen = g_radialMenuState.open && g_radialMenuState.kind == RadialKind::SquadSub;
     const bool utilRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && rbForHold && !lbForHold;
-    const bool actionRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && !lbForHold && !rbForHold &&
+    const bool actionRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && !aForHold && !lbForHold && !rbForHold &&
                                   SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) != 0;
-    const bool squadRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && !lbForHold && !rbForHold &&
+    const bool squadRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && !aForHold && !lbForHold && !rbForHold &&
                                  SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_DPAD_UP) != 0;
 
     static bool sActionRadialPrev = false;
@@ -1305,6 +1306,42 @@ void ProcessJoystick_SDL()
         {
             sZoomKeyHeld = wantZoom;
             SDLInput_BufferKeyEvent(SDL_SCANCODE_KP_PLUS, sZoomKeyHeld, ts);
+        }
+
+        // A: Hold A + D-Pad Up/Down scrolls the game's base action menu ([ / ]); release A executes (RETURN).
+        static bool sAPrev = false;
+        static bool sADpadUpPrev = false;
+        static bool sADpadDownPrev = false;
+        const bool radialOpenForA =
+#ifdef __ANDROID__
+            g_radialMenuState.open;
+#else
+            false;
+#endif
+        const bool aActionDown = inGameplay && !radialOpenForA && sGamepad && !lbHeld && !rbHeld &&
+                                 SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_SOUTH) != 0;
+        if (radialOpenForA)
+        {
+            sAPrev = false;
+            sADpadUpPrev = false;
+            sADpadDownPrev = false;
+        }
+        else
+        {
+            if (aActionDown)
+            {
+                if (dpUp && !sADpadUpPrev)
+                    TapKey(SDL_SCANCODE_LEFTBRACKET);
+                if (dpDown && !sADpadDownPrev)
+                    TapKey(SDL_SCANCODE_RIGHTBRACKET);
+            }
+            else if (sAPrev && inGameplay)
+            {
+                TapKey(SDL_SCANCODE_RETURN);
+            }
+            sAPrev = aActionDown;
+            sADpadUpPrev = aActionDown && dpUp;
+            sADpadDownPrev = aActionDown && dpDown;
         }
 
         // B: Tap = Crouch/Stand (Stand->Crouch via Z+Q, Crouch->Stand via Q, Prone->Crouch via Q);

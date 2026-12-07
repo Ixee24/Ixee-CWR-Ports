@@ -12,7 +12,7 @@ namespace Poseidon
 {
 namespace
 {
-constexpr int kContextControlsVersion = 4;
+constexpr int kContextControlsVersion = 5;
 constexpr int kGamepadButtonA = 0;
 constexpr int kGamepadButtonB = 1;
 constexpr int kGamepadButtonX = 2;
@@ -120,7 +120,7 @@ void BindPov(InputProfile& profile, UserAction action, int pov, InputCode modifi
 
 void ApplyCommonGamepadDefaults(InputProfile& profile)
 {
-    BindButton(profile, UAAction, kGamepadButtonA);
+    // UAAction is routed via hold-A + D-Pad Up/Down (scroll) -> release-A (execute) in ProcessJoystick_SDL.
     BindButton(profile, UAHelp, kGamepadButtonStart);
 }
 
