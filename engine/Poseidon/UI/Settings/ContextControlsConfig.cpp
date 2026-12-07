@@ -12,7 +12,7 @@ namespace Poseidon
 {
 namespace
 {
-constexpr int kContextControlsVersion = 3;
+constexpr int kContextControlsVersion = 4;
 constexpr int kGamepadButtonA = 0;
 constexpr int kGamepadButtonB = 1;
 constexpr int kGamepadButtonX = 2;
@@ -172,8 +172,47 @@ void ApplyDriverGamepadDefaults(InputProfile& profile)
     BindAxis(profile, UAMoveBack, kGamepadAxisLeftTrigger, 1.0f);
     BindAxis(profile, UATurnLeft, kGamepadAxisLeftX, -1.0f);
     BindAxis(profile, UATurnRight, kGamepadAxisLeftX, 1.0f);
-    BindButton(profile, UATurbo, kGamepadButtonRB);
+    BindButton(profile, UATurbo, kGamepadButtonLeftStick);
     BindButton(profile, UAFire, kGamepadButtonLB);
+    BindButton(profile, UAReloadMagazine, kGamepadButtonX);
+    BindButton(profile, UAToggleWeapons, kGamepadButtonY);
+}
+
+void ApplyGunnerGamepadDefaults(InputProfile& profile)
+{
+    ApplyCombatGamepadDefaults(profile);
+    ApplyDirectFreelookDefaults(profile);
+    BindButton(profile, UALockTargets, kGamepadButtonB);
+}
+
+void ApplyHeliPilotGamepadDefaults(InputProfile& profile)
+{
+    BindAxis(profile, UAMoveUp, kGamepadAxisRightTrigger, 1.0f);
+    BindAxis(profile, UAMoveDown, kGamepadAxisLeftTrigger, 1.0f);
+    BindAxis(profile, UAMoveForward, kGamepadAxisLeftY, -1.0f);
+    BindAxis(profile, UAMoveBack, kGamepadAxisLeftY, 1.0f);
+    BindAxis(profile, UATurnLeft, kGamepadAxisLeftX, -1.0f);
+    BindAxis(profile, UATurnRight, kGamepadAxisLeftX, 1.0f);
+    BindButton(profile, UATurbo, kGamepadButtonLeftStick);
+    BindButton(profile, UAFire, kGamepadButtonLB);
+    BindButton(profile, UAReloadMagazine, kGamepadButtonX);
+    BindButton(profile, UAToggleWeapons, kGamepadButtonY);
+    ApplyDirectFreelookDefaults(profile);
+}
+
+void ApplyPlanePilotGamepadDefaults(InputProfile& profile)
+{
+    BindAxis(profile, UAMoveForward, kGamepadAxisRightTrigger, 1.0f);
+    BindAxis(profile, UAMoveBack, kGamepadAxisLeftTrigger, 1.0f);
+    BindAxis(profile, UAMoveUp, kGamepadAxisLeftY, -1.0f);
+    BindAxis(profile, UAMoveDown, kGamepadAxisLeftY, 1.0f);
+    BindAxis(profile, UATurnLeft, kGamepadAxisLeftX, -1.0f);
+    BindAxis(profile, UATurnRight, kGamepadAxisLeftX, 1.0f);
+    BindButton(profile, UATurbo, kGamepadButtonLeftStick);
+    BindButton(profile, UAFire, kGamepadButtonLB);
+    BindButton(profile, UAReloadMagazine, kGamepadButtonX);
+    BindButton(profile, UAToggleWeapons, kGamepadButtonY);
+    ApplyDirectFreelookDefaults(profile);
 }
 
 void ApplyContextDefaults(InputContext ctx, InputProfile& profile)
@@ -187,8 +226,20 @@ void ApplyContextDefaults(InputContext ctx, InputProfile& profile)
             ApplyFreelookDefaults(profile);
             break;
         case InputContext::CarDriver:
+        case InputContext::TankDriver:
+        case InputContext::ShipDriver:
             ApplyDriverGamepadDefaults(profile);
             ApplyDirectFreelookDefaults(profile);
+            break;
+        case InputContext::TankGunner:
+        case InputContext::Gunner:
+            ApplyGunnerGamepadDefaults(profile);
+            break;
+        case InputContext::HeliPilot:
+            ApplyHeliPilotGamepadDefaults(profile);
+            break;
+        case InputContext::PlanePilot:
+            ApplyPlanePilotGamepadDefaults(profile);
             break;
         case InputContext::Map:
         case InputContext::Menu:

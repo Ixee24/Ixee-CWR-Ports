@@ -325,6 +325,9 @@ class InGameUI: public AbstractUI
 	RString GetActionMenuTexts() const override;
 	bool ExecuteActionMenuItem(int index) override;
 	RString GetCommandMenuTexts() const override;
+	void SelectAllSquadUnits(bool clearOnly = false) override;
+	bool OpenSquadCategoryByKey(int keyScancode) override;
+	int GetSquadSubmenuItems(char outLabels[][48], int* outKeys, int maxItems) const override;
 
 	void DrawHUD
 	(

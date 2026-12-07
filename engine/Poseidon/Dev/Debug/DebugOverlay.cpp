@@ -1872,9 +1872,9 @@ static void DrawMobileControls() {
 }
 
 static void DrawRadialMenu() {
-    const int numSlices = ::g_radialMenuState.numSlices > 0 ? ::g_radialMenuState.numSlices : ::g_numRadialSlices;
-    if (!::g_radialMenuState.open || numSlices <= 0)
+    if (!::g_radialMenuState.open || ::g_radialMenuState.waitingForSubmenu || ::g_radialMenuState.numSlices <= 0)
         return;
+    const int numSlices = ::g_radialMenuState.numSlices;
     if (!GApp || !GApp->IsInGameplay()) {
         ::g_radialMenuState.open = false;
         ::g_radialMenuState.selectedSlice = -1;
@@ -1927,7 +1927,13 @@ static void DrawRadialMenu() {
         const float mid = -kHalfPi + static_cast<float>(i) * sliceAngle;
         const float lx = center.x + std::cos(mid) * (outerR * 0.64f);
         const float ly = center.y + std::sin(mid) * (outerR * 0.64f);
-        const char* label = ::g_radialMenuState.isActionMenu ? ::g_radialMenuState.actionLabels[i] : ::g_radialSlices[i].label;
+        const char* label = "";
+        if (::g_radialMenuState.kind == RadialKind::Action || ::g_radialMenuState.kind == RadialKind::SquadSub)
+            label = ::g_radialMenuState.actionLabels[i];
+        else if (::g_radialMenuState.kind == RadialKind::SquadRoot)
+            label = ::g_squadRadialSlices[i].label;
+        else
+            label = ::g_radialSlices[i].label;
         const ImVec2 sz = font->CalcTextSizeA(labelFontSize, FLT_MAX, 0.0f, label);
         const ImVec2 pos(lx - sz.x * 0.5f, ly - sz.y * 0.5f);
         const bool selected = (i == ::g_radialMenuState.selectedSlice);
@@ -1936,8 +1942,10 @@ static void DrawRadialMenu() {
                       selected ? IM_COL32(255, 255, 255, 255) : IM_COL32(235, 240, 245, 230), label);
     }
 
-    // Center "Cancel" hint
-    const char* cancelLabel = (::g_radialMenuState.selectedSlice < 0) ? "Cancel" : "";
+    // Center "Cancel" / "Back" hint
+    const char* cancelLabel = "";
+    if (::g_radialMenuState.selectedSlice < 0)
+        cancelLabel = (::g_radialMenuState.kind == RadialKind::SquadSub) ? "Back" : "Cancel";
     if (cancelLabel[0] != '\0') {
         const float cSize = std::clamp(innerR * 0.44f, 16.0f, 36.0f);
         const ImVec2 sz = font->CalcTextSizeA(cSize, FLT_MAX, 0.0f, cancelLabel);

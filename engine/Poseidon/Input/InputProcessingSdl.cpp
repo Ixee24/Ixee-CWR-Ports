@@ -55,8 +55,9 @@ VirtualButtonDef g_mobileButtons[] = {
     {"Prone",    0.93f, 0.87f, 0.052f, VB_KEY,       SDL_SCANCODE_Z, 0},
 
     // Top-right utility cluster (other utilities live in the radial menu)
-    {"Radial",   0.880f, 0.07f, 0.044f, VB_RADIAL,   0, 0},
-    {"ESC",      0.955f, 0.07f, 0.040f, VB_KEY,      SDL_SCANCODE_ESCAPE, 0},
+    {"Squad",    0.775f, 0.07f, 0.044f, VB_SQUAD_RADIAL, 0, 0},
+    {"Radial",   0.880f, 0.07f, 0.044f, VB_RADIAL,       0, 0},
+    {"ESC",      0.955f, 0.07f, 0.040f, VB_KEY,          SDL_SCANCODE_ESCAPE, 0},
 };
 extern const int g_numMobileButtons = sizeof(g_mobileButtons) / sizeof(g_mobileButtons[0]);
 
@@ -71,6 +72,23 @@ const RadialSliceDef g_radialSlices[] = {
     {"Chat",     SDL_SCANCODE_SLASH},
 };
 const int g_numRadialSlices = sizeof(g_radialSlices) / sizeof(g_radialSlices[0]);
+
+// 12-slice clock-face layout so index 6 sits at exact 6 o'clock (bottom) for Command View.
+const RadialSliceDef g_squadRadialSlices[] = {
+    {"All",      SDL_SCANCODE_GRAVE},     // 12:00 - Select/Toggle All
+    {"Move",     SDL_SCANCODE_1},         // 1:00
+    {"Target",   SDL_SCANCODE_2},         // 2:00
+    {"Engage",   SDL_SCANCODE_3},         // 3:00
+    {"Mount",    SDL_SCANCODE_4},         // 4:00
+    {"Status",   SDL_SCANCODE_5},         // 5:00
+    {"Cmd View", SDL_SCANCODE_KP_PERIOD}, // 6:00 (bottom) - Command / Tactical View
+    {"Action",   SDL_SCANCODE_6},         // 7:00
+    {"Combat",   SDL_SCANCODE_7},         // 8:00
+    {"Form",     SDL_SCANCODE_8},         // 9:00
+    {"Team",     SDL_SCANCODE_9},         // 10:00
+    {"Clear",    SDL_SCANCODE_BACKSPACE}, // 11:00 - Deselect All
+};
+const int g_numSquadRadialSlices = sizeof(g_squadRadialSlices) / sizeof(g_squadRadialSlices[0]);
 
 VirtualTouchRenderState g_mobileRenderState[32];
 bool g_mobileTouchControlsVisible = true;
@@ -143,38 +161,127 @@ static void ReleaseHeldRadialTools()
     }
 }
 
+void SDLInput_OpenSquadRadial(bool byTouch)
+{
+    g_radialMenuState.open = true;
+    g_radialMenuState.openedByTouch = byTouch;
+    g_radialMenuState.kind = RadialKind::SquadRoot;
+    g_radialMenuState.waitingForSubmenu = false;
+    g_radialMenuState.submenuWaitFrames = 0;
+    g_radialMenuState.numSlices = g_numSquadRadialSlices;
+    g_radialMenuState.aimX = 0.0f;
+    g_radialMenuState.aimY = 0.0f;
+    g_radialMenuState.selectedSlice = -1;
+}
+
+void SDLInput_UpdateRadialAimFromScreen(float normX, float normY, float aspect)
+{
+    if (!g_radialMenuState.open || g_radialMenuState.numSlices <= 0)
+        return;
+    // Wheel radius is 0.42 of screen height centered at (0.5, 0.5).
+    const float dx = (normX - 0.5f) * aspect / 0.42f;
+    const float dy = (normY - 0.5f) / 0.42f;
+    g_radialMenuState.aimX = dx;
+    g_radialMenuState.aimY = dy;
+    g_radialMenuState.selectedSlice = ComputeRadialSlice(dx, dy, g_radialMenuState.numSlices);
+}
+
 void SDLInput_CloseRadialMenu(bool commit)
 {
-    if (commit && g_radialMenuState.selectedSlice >= 0)
+    if (commit)
     {
-        if (g_radialMenuState.isActionMenu)
+        if (g_radialMenuState.kind == RadialKind::SquadRoot)
         {
-            if (g_radialMenuState.selectedSlice < g_radialMenuState.numSlices && GWorld && GWorld->UI())
-                GWorld->UI()->ExecuteActionMenuItem(g_radialMenuState.selectedSlice);
+            const int sel = g_radialMenuState.selectedSlice;
+            if (sel >= 0 && sel < g_numSquadRadialSlices)
+            {
+                const auto sc = static_cast<SDL_Scancode>(g_squadRadialSlices[sel].scancode);
+                if (sel == 0 && GWorld && GWorld->UI())
+                {
+                    GWorld->UI()->SelectAllSquadUnits(false);
+                }
+                else if (sel == 6)
+                {
+                    TapKey(sc); // Cmd View (KP_PERIOD)
+                }
+                else if (sel == 11 && GWorld && GWorld->UI())
+                {
+                    GWorld->UI()->SelectAllSquadUnits(true);
+                }
+                else if (GWorld && GWorld->UI() && GWorld->UI()->OpenSquadCategoryByKey(sc))
+                {
+                    TapKey(sc);
+                    g_radialMenuState.open = true;
+                    g_radialMenuState.kind = RadialKind::SquadSub;
+                    g_radialMenuState.waitingForSubmenu = true;
+                    g_radialMenuState.submenuWaitFrames = 0;
+                    g_radialMenuState.numSlices = 0;
+                    g_radialMenuState.selectedSlice = -1;
+                    g_radialMenuState.aimX = 0.0f;
+                    g_radialMenuState.aimY = 0.0f;
+                    return;
+                }
+            }
         }
-        else if (g_radialMenuState.selectedSlice < g_numRadialSlices)
+        else if (g_radialMenuState.kind == RadialKind::SquadSub)
         {
-            const auto sc = static_cast<SDL_Scancode>(g_radialSlices[g_radialMenuState.selectedSlice].scancode);
-            const DWORD ts = GlobalTickCount();
-            // Compass (G) and Watch (T) are hold-to-view in CWR, so toggle held state from the radial.
-            if (sc == SDL_SCANCODE_G)
+            const int sel = g_radialMenuState.selectedSlice;
+            if (sel < 0)
             {
-                sRadialCompassHeld = !sRadialCompassHeld;
-                SDLInput_BufferKeyEvent(SDL_SCANCODE_G, sRadialCompassHeld, ts);
+                TapKey(SDL_SCANCODE_BACKSPACE);
+                SDLInput_OpenSquadRadial(g_radialMenuState.openedByTouch);
+                return;
             }
-            else if (sc == SDL_SCANCODE_T)
+            if (sel < g_radialMenuState.numSlices)
             {
-                sRadialWatchHeld = !sRadialWatchHeld;
-                SDLInput_BufferKeyEvent(SDL_SCANCODE_T, sRadialWatchHeld, ts);
+                const auto sc = static_cast<SDL_Scancode>(g_radialMenuState.sliceKeys[sel]);
+                if (sc != SDL_SCANCODE_UNKNOWN)
+                {
+                    TapKey(sc);
+                    // Poll briefly in case this command leads to a nested submenu (e.g. Move -> Dir -> Dist).
+                    g_radialMenuState.open = true;
+                    g_radialMenuState.waitingForSubmenu = true;
+                    g_radialMenuState.submenuWaitFrames = 0;
+                    g_radialMenuState.selectedSlice = -1;
+                    g_radialMenuState.aimX = 0.0f;
+                    g_radialMenuState.aimY = 0.0f;
+                    return;
+                }
             }
-            else
+        }
+        else if (g_radialMenuState.selectedSlice >= 0)
+        {
+            if (g_radialMenuState.kind == RadialKind::Action)
             {
-                TapKey(sc);
+                if (g_radialMenuState.selectedSlice < g_radialMenuState.numSlices && GWorld && GWorld->UI())
+                    GWorld->UI()->ExecuteActionMenuItem(g_radialMenuState.selectedSlice);
+            }
+            else if (g_radialMenuState.selectedSlice < g_numRadialSlices)
+            {
+                const auto sc = static_cast<SDL_Scancode>(g_radialSlices[g_radialMenuState.selectedSlice].scancode);
+                const DWORD ts = GlobalTickCount();
+                // Compass (G) and Watch (T) are hold-to-view in CWR, so toggle held state from the radial.
+                if (sc == SDL_SCANCODE_G)
+                {
+                    sRadialCompassHeld = !sRadialCompassHeld;
+                    SDLInput_BufferKeyEvent(SDL_SCANCODE_G, sRadialCompassHeld, ts);
+                }
+                else if (sc == SDL_SCANCODE_T)
+                {
+                    sRadialWatchHeld = !sRadialWatchHeld;
+                    SDLInput_BufferKeyEvent(SDL_SCANCODE_T, sRadialWatchHeld, ts);
+                }
+                else
+                {
+                    TapKey(sc);
+                }
             }
         }
     }
     g_radialMenuState.open = false;
-    g_radialMenuState.isActionMenu = false;
+    g_radialMenuState.kind = RadialKind::Utility;
+    g_radialMenuState.waitingForSubmenu = false;
+    g_radialMenuState.submenuWaitFrames = 0;
     g_radialMenuState.selectedSlice = -1;
 }
 
@@ -188,7 +295,7 @@ static bool PopulateActionRadialLabels()
         return false;
 
     int count = 0;
-    while (*p && count < 8)
+    while (*p && count < kMaxRadialSlices)
     {
         const char* nl = strchr(p, '\n');
         size_t len = nl ? static_cast<size_t>(nl - p) : strlen(p);
@@ -742,13 +849,39 @@ void ProcessJoystick_SDL()
     GInput.gamepad.stickAxis[4] = ry;
 
 #ifdef __ANDROID__
-    // Arma Reforger-style radials: hold RB for Utility/Equipment radial, or hold D-Pad Down for Action radial.
-    const bool inGameplayRadial = sGamepad && GApp && GApp->IsInGameplay();
-    const bool lbForHold = inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) != 0;
-    const bool rbForHold = inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) != 0;
-    const bool utilRadialHeld = inGameplayRadial && rbForHold && !lbForHold;
-    const bool actionRadialHeld = inGameplayRadial && !lbForHold && !rbForHold &&
+    // Arma Reforger-style radials:
+    // - Hold RB for Utility/Equipment radial
+    // - Hold D-Pad Down for Action radial
+    // - Hold D-Pad Up for Squad Command radial (with sticky SquadSub sub-radials)
+    const bool inGameplayRadial = GApp && GApp->IsInGameplay();
+    if (g_radialMenuState.open && g_radialMenuState.kind == RadialKind::SquadSub && g_radialMenuState.waitingForSubmenu)
+    {
+        int count = 0;
+        if (GWorld && GWorld->UI())
+        {
+            count = GWorld->UI()->GetSquadSubmenuItems(
+                g_radialMenuState.actionLabels, g_radialMenuState.sliceKeys, kMaxRadialSlices);
+        }
+        if (count > 0)
+        {
+            g_radialMenuState.numSlices = count;
+            g_radialMenuState.waitingForSubmenu = false;
+            g_radialMenuState.submenuWaitFrames = 0;
+        }
+        else if (++g_radialMenuState.submenuWaitFrames > 6)
+        {
+            SDLInput_CloseRadialMenu(false);
+        }
+    }
+
+    const bool lbForHold = sGamepad && inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) != 0;
+    const bool rbForHold = sGamepad && inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) != 0;
+    const bool squadSubOpen = g_radialMenuState.open && g_radialMenuState.kind == RadialKind::SquadSub;
+    const bool utilRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && rbForHold && !lbForHold;
+    const bool actionRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && !lbForHold && !rbForHold &&
                                   SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) != 0;
+    const bool squadRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && !lbForHold && !rbForHold &&
+                                 SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_DPAD_UP) != 0;
 
     static bool sActionRadialPrev = false;
     if (actionRadialHeld && !sActionRadialPrev)
@@ -757,23 +890,63 @@ void ProcessJoystick_SDL()
         {
             g_radialMenuState.open = true;
             g_radialMenuState.openedByTouch = false;
-            g_radialMenuState.isActionMenu = true;
+            g_radialMenuState.kind = RadialKind::Action;
             g_radialMenuState.selectedSlice = -1;
         }
     }
     sActionRadialPrev = actionRadialHeld;
 
-    if (utilRadialHeld)
+    static bool sSquadRadialPrev = false;
+    if (squadRadialHeld && !sSquadRadialPrev)
+    {
+        SDLInput_OpenSquadRadial(false);
+    }
+    sSquadRadialPrev = squadRadialHeld;
+
+    if (squadSubOpen)
+    {
+        if (!inGameplayRadial)
+        {
+            SDLInput_CloseRadialMenu(false);
+        }
+        else if (!g_radialMenuState.openedByTouch && sGamepad && !g_radialMenuState.waitingForSubmenu)
+        {
+            g_radialMenuState.aimX = rx;
+            g_radialMenuState.aimY = ry;
+            g_radialMenuState.selectedSlice = ComputeRadialSlice(rx, ry, g_radialMenuState.numSlices);
+
+            const bool aDown = SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_SOUTH) != 0;
+            const bool bDown = SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_EAST) != 0;
+            static bool sSubAPrev = false;
+            static bool sSubBPrev = false;
+            if (aDown && !sSubAPrev)
+                SDLInput_CloseRadialMenu(true);
+            else if (bDown && !sSubBPrev)
+            {
+                TapKey(SDL_SCANCODE_BACKSPACE);
+                SDLInput_OpenSquadRadial(false);
+            }
+            sSubAPrev = aDown;
+            sSubBPrev = bDown;
+        }
+    }
+    else if (utilRadialHeld)
     {
         g_radialMenuState.open = true;
         g_radialMenuState.openedByTouch = false;
-        g_radialMenuState.isActionMenu = false;
+        g_radialMenuState.kind = RadialKind::Utility;
         g_radialMenuState.numSlices = g_numRadialSlices;
         g_radialMenuState.aimX = rx;
         g_radialMenuState.aimY = ry;
         g_radialMenuState.selectedSlice = ComputeRadialSlice(rx, ry, g_numRadialSlices);
     }
-    else if (actionRadialHeld && g_radialMenuState.open && g_radialMenuState.isActionMenu)
+    else if (squadRadialHeld && g_radialMenuState.open && g_radialMenuState.kind == RadialKind::SquadRoot)
+    {
+        g_radialMenuState.aimX = rx;
+        g_radialMenuState.aimY = ry;
+        g_radialMenuState.selectedSlice = ComputeRadialSlice(rx, ry, g_numSquadRadialSlices);
+    }
+    else if (actionRadialHeld && g_radialMenuState.open && g_radialMenuState.kind == RadialKind::Action)
     {
         g_radialMenuState.aimX = rx;
         g_radialMenuState.aimY = ry;
@@ -896,8 +1069,7 @@ void ProcessJoystick_SDL()
             {true,  SDL_GAMEPAD_BUTTON_DPAD_DOWN,  SDL_SCANCODE_KP_MINUS}, // LB + Down: Zoom Out
             {true,  SDL_GAMEPAD_BUTTON_DPAD_LEFT,  SDL_SCANCODE_X},        // LB + Left: Lean Left
             {true,  SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_SCANCODE_C},        // LB + Right: Lean Right
-            // Direct D-Pad Up/Left/Right (squad select & radio channels; Compass/Watch live in Utility Radial)
-            {false, SDL_GAMEPAD_BUTTON_DPAD_UP,    SDL_SCANCODE_GRAVE},    // Up: Squad / Command Select
+            // Direct D-Pad Left/Right (radio channels; Squad radial is D-Pad Up hold, Action is D-Pad Down hold)
             {false, SDL_GAMEPAD_BUTTON_DPAD_LEFT,  SDL_SCANCODE_COMMA},    // Left: Prev Channel
             {false, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_SCANCODE_PERIOD},   // Right: Next Channel
         };

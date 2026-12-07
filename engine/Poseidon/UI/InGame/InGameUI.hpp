@@ -76,6 +76,11 @@ public:
 	// in-game command menu visible labels, one per line (empty when closed). For tri tests.
 	virtual RString GetCommandMenuTexts() const { return RString(); }
 
+	// Squad radial menu helpers (used on Android touch/gamepad)
+	virtual void SelectAllSquadUnits(bool clearOnly = false) {}
+	virtual bool OpenSquadCategoryByKey(int keyScancode) { return false; }
+	virtual int GetSquadSubmenuItems(char outLabels[][48], int* outKeys, int maxItems) const { return 0; }
+
 	// used to handle mouse movements
 	virtual Vector3 GetCursorDirection() const = 0;
 	virtual void SetCursorDirection( Vector3Par dir ) = 0;

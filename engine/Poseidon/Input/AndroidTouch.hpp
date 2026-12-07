@@ -2,6 +2,7 @@
 
 #ifdef __ANDROID__
 #include <cmath>
+#include <cstdint>
 
 enum VirtualButtonType
 {
@@ -14,7 +15,8 @@ enum VirtualButtonType
     VB_ZOOM_LOOK = 7,
     VB_TAPHOLD = 8,
     VB_TOGGLE = 9,
-    VB_RADIAL = 10
+    VB_RADIAL = 10,
+    VB_SQUAD_RADIAL = 11
 };
 
 struct VirtualButtonDef
@@ -42,16 +44,29 @@ struct RadialSliceDef
     int scancode = 0;
 };
 
+enum class RadialKind : uint8_t
+{
+    Utility = 0,
+    Action,
+    SquadRoot,
+    SquadSub
+};
+
+static constexpr int kMaxRadialSlices = 12;
+
 struct RadialMenuState
 {
     bool open = false;
     bool openedByTouch = false;
-    bool isActionMenu = false;
+    RadialKind kind = RadialKind::Utility;
+    bool waitingForSubmenu = false;
+    int submenuWaitFrames = 0;
     float aimX = 0.0f;
     float aimY = 0.0f;
     int selectedSlice = -1;
     int numSlices = 0;
-    char actionLabels[8][48] = {};
+    int sliceKeys[kMaxRadialSlices] = {};
+    char actionLabels[kMaxRadialSlices][48] = {};
 };
 
 extern VirtualButtonDef g_mobileButtons[];
@@ -61,9 +76,17 @@ extern bool g_mobileTouchControlsVisible;
 
 extern const RadialSliceDef g_radialSlices[];
 extern const int g_numRadialSlices;
+extern const RadialSliceDef g_squadRadialSlices[];
+extern const int g_numSquadRadialSlices;
 extern RadialMenuState g_radialMenuState;
 
-/// Closes the radial menu and, when commit is true and a slice is selected, triggers its keybind.
+/// Opens the top-level Squad Radial menu.
+void SDLInput_OpenSquadRadial(bool byTouch);
+
+/// Updates aim/selectedSlice from normalized screen coordinates (used for SquadSub touch wheel).
+void SDLInput_UpdateRadialAimFromScreen(float normX, float normY, float aspect);
+
+/// Closes the radial menu and, when commit is true and a slice is selected, triggers its keybind or enters its submenu.
 void SDLInput_CloseRadialMenu(bool commit);
 
 /// Computes the active radial slice index [-1 for center cancel, 0..N-1] from normalized aim.
