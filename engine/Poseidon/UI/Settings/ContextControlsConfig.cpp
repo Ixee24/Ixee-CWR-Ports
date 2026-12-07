@@ -12,7 +12,7 @@ namespace Poseidon
 {
 namespace
 {
-constexpr int kContextControlsVersion = 5;
+constexpr int kContextControlsVersion = 6;
 constexpr int kGamepadButtonA = 0;
 constexpr int kGamepadButtonB = 1;
 constexpr int kGamepadButtonX = 2;
@@ -138,8 +138,8 @@ void ApplyInfantryGamepadDefaults(InputProfile& profile)
 
     BindAxis(profile, UAMoveForward, kGamepadAxisLeftY, -1.0f);
     BindAxis(profile, UAMoveBack, kGamepadAxisLeftY, 1.0f);
-    BindAxis(profile, UAMoveLeft, kGamepadAxisLeftX, -1.0f);
-    BindAxis(profile, UAMoveRight, kGamepadAxisLeftX, 1.0f);
+    BindAxis(profile, UATurnLeft, kGamepadAxisLeftX, -1.0f);
+    BindAxis(profile, UATurnRight, kGamepadAxisLeftX, 1.0f);
 
     BindAxis(profile, UAAimUp, kGamepadAxisRightY, -1.0f);
     BindAxis(profile, UAAimDown, kGamepadAxisRightY, 1.0f);

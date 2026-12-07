@@ -29,9 +29,12 @@ import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -452,7 +455,8 @@ public class LauncherActivity extends Activity {
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("application/zip");
-            intent.putExtra(Intent.EXTRA_TITLE, "poseidon_logs.zip");
+            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+            intent.putExtra(Intent.EXTRA_TITLE, "poseidon_logs_" + stamp + ".zip");
             startActivityForResult(intent, REQ_EXPORT_LOG);
         } catch (Exception e) {
             Toast.makeText(this, "Unable to open file saver: " + e.getMessage(), Toast.LENGTH_LONG).show();
