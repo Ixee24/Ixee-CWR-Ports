@@ -211,6 +211,7 @@ protected:
     VkDevice _device = VK_NULL_HANDLE;
     bool _supportsBC = false;
     bool SupportsBC() const { return _supportsBC; }
+    float _maxAnisotropy = 1.0f;
     VkQueue _graphicsQueue = VK_NULL_HANDLE;
     VkQueue _presentQueue = VK_NULL_HANDLE;
     VkSurfaceKHR _surface = VK_NULL_HANDLE;

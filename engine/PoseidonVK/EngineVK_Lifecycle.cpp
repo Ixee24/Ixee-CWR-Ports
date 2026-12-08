@@ -367,8 +367,15 @@ bool EngineVK::CreateLogicalDevice()
     vkGetPhysicalDeviceFeatures(_physicalDevice, &supportedFeatures);
     _supportsBC = (supportedFeatures.textureCompressionBC == VK_TRUE);
 
+    VkPhysicalDeviceProperties deviceProps{};
+    vkGetPhysicalDeviceProperties(_physicalDevice, &deviceProps);
+    _maxAnisotropy = (supportedFeatures.samplerAnisotropy == VK_TRUE)
+                         ? std::min(16.0f, deviceProps.limits.maxSamplerAnisotropy)
+                         : 1.0f;
+
     VkPhysicalDeviceFeatures features{};
     features.textureCompressionBC = supportedFeatures.textureCompressionBC;
+    features.samplerAnisotropy = supportedFeatures.samplerAnisotropy;
 
     const char* deviceExts[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
 
@@ -916,8 +923,9 @@ void EngineVK::InitVulkan()
         samplerInfo.addressModeU = (i & 1) ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
         samplerInfo.addressModeV = (i & 2) ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
         samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-        samplerInfo.anisotropyEnable = VK_FALSE;
-        samplerInfo.maxAnisotropy = 1.0f;
+        const bool useAniso = !(i & 4) && (_maxAnisotropy > 1.0f);
+        samplerInfo.anisotropyEnable = useAniso ? VK_TRUE : VK_FALSE;
+        samplerInfo.maxAnisotropy = useAniso ? _maxAnisotropy : 1.0f;
         samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
         samplerInfo.unnormalizedCoordinates = VK_FALSE;
         samplerInfo.compareEnable = VK_FALSE;

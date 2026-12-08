@@ -180,7 +180,7 @@ void TextureVK::InitDesc(TextureDescVK& desc, int levelMin, bool enableDXT)
 {
     desc.w = _mipmaps[levelMin]._w;
     desc.h = _mipmaps[levelMin]._h;
-    desc.nMipmaps = _src->GetMipmapCount() - levelMin;
+    desc.nMipmaps = std::max(1, _nMipmaps - levelMin);
     
     PacFormat dFormat = _mipmaps[levelMin].DstFormat();
     const bool isDXT = (dFormat >= PacFormat::PacDXT1 && dFormat <= PacFormat::PacDXT5);
@@ -274,7 +274,7 @@ int TextureVK::UploadToGPU(SurfaceInfoVK& surface, int levelMin)
     int totalSize = 0;
     if (decodeDXT || decode16ToRGBA)
     {
-        for (int i = levelMin; i < _src->GetMipmapCount(); i++)
+        for (int i = levelMin; i < _nMipmaps; i++)
             totalSize += _mipmaps[i]._w * _mipmaps[i]._h * 4;
     }
     else
@@ -319,7 +319,7 @@ int TextureVK::UploadToGPU(SurfaceInfoVK& surface, int levelMin)
     VkDeviceSize currentOffset = 0;
     std::vector<uint8_t> dxtScratch;
 
-    for (int i = levelMin; i < _src->GetMipmapCount(); i++)
+    for (int i = levelMin; i < _nMipmaps; i++)
     {
         PacLevelMem& mip = _mipmaps[i];
         int aLevel = i - levelMin;
@@ -423,6 +423,7 @@ int TextureVK::UploadToGPU(SurfaceInfoVK& surface, int levelMin)
         currentOffset += uploadSize;
     }
 
+    vmaFlushAllocation(allocator, stagingAllocation, 0, totalSize);
     if (!stagingAllocInfo.pMappedData)
     {
         vmaUnmapMemory(allocator, stagingAllocation);

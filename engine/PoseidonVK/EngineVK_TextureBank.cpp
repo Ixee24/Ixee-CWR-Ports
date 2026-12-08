@@ -119,7 +119,7 @@ Ref<Texture> TextBankVK::Load(RStringB name)
         {
             mip.SetDestFormat(srcFmt, 8);
         }
-        if (mip._w < 4 || mip._h < 4)
+        if ((mip._w < 4 || mip._h < 4) && iMip > 0)
             break;
     }
 
