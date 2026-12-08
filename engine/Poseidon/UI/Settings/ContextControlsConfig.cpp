@@ -12,7 +12,7 @@ namespace Poseidon
 {
 namespace
 {
-constexpr int kContextControlsVersion = 10;
+constexpr int kContextControlsVersion = 11;
 constexpr int kGamepadButtonA = 0;
 constexpr int kGamepadButtonB = 1;
 constexpr int kGamepadButtonX = 2;
@@ -177,7 +177,7 @@ void ApplyDriverGamepadDefaults(InputProfile& profile)
 void ApplyGunnerGamepadDefaults(InputProfile& profile)
 {
     ApplyCombatGamepadDefaults(profile);
-    ApplyDirectFreelookDefaults(profile);
+    ApplyFreelookDefaults(profile);
     // Left stick drives vehicle/tank commander movement orders (W/A/S/D) and LS triggers Fast/Turbo.
     BindAxis(profile, UAMoveForward, kGamepadAxisLeftY, -1.0f);
     BindAxis(profile, UAMoveBack, kGamepadAxisLeftY, 1.0f);
