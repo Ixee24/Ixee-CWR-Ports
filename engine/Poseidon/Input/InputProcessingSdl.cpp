@@ -1039,12 +1039,13 @@ void ProcessJoystick_SDL()
     const bool rtDrillEdge = rtDrillDown && !sRtDrillPrev;
     sRtDrillPrev = rtDrillDown;
 
+    const bool squadRootOpen = g_radialMenuState.open && g_radialMenuState.kind == RadialKind::SquadRoot;
     const bool squadSubOpen = g_radialMenuState.open && g_radialMenuState.kind == RadialKind::SquadSub;
-    const bool utilRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && rbForHold && !lbForHold;
-    const bool actionRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && !aForHold && !lbForHold && !rbForHold &&
+    const bool squadAnyOpen = squadRootOpen || squadSubOpen;
+    const bool utilRadialHeld = sGamepad && inGameplayRadial && !squadAnyOpen && rbForHold && !lbForHold;
+    const bool actionRadialHeld = sGamepad && inGameplayRadial && !squadAnyOpen && !aForHold && !lbForHold && !rbForHold &&
                                   SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) != 0;
-    const bool squadRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && !aForHold && !lbForHold && !rbForHold &&
-                                 dpadUpDown;
+    const bool squadDpadValid = sGamepad && inGameplayRadial && !aForHold && !lbForHold && !rbForHold && dpadUpDown;
 
     static bool sActionRadialPrev = false;
     if (actionRadialHeld && !sActionRadialPrev)
@@ -1060,15 +1061,37 @@ void ProcessJoystick_SDL()
     sActionRadialPrev = actionRadialHeld;
 
     static bool sSquadRadialPrev = false;
-    if (squadRadialHeld && !sSquadRadialPrev)
+    static Uint64 sSquadOpenMs = 0;
+    static bool sSquadHoldMode = false;
+    const bool squadDpadEdge = squadDpadValid && !sSquadRadialPrev;
+    sSquadRadialPrev = squadDpadValid;
+
+    if (squadDpadEdge)
     {
-        SDLInput_OpenSquadRadial(false);
+        if (squadAnyOpen)
+        {
+            SDLInput_CloseRadialMenu(false);
+        }
+        else
+        {
+            SDLInput_OpenSquadRadial(false);
+            sSquadOpenMs = SDL_GetTicks();
+            sSquadHoldMode = false;
+        }
     }
-    sSquadRadialPrev = squadRadialHeld;
 
     static bool sSquadDpadPrev = false;
     const bool squadDpadReleased = !dpadUpDown && sSquadDpadPrev;
     sSquadDpadPrev = dpadUpDown;
+
+    const bool radialADown = sGamepad && inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_SOUTH) != 0;
+    const bool radialBDown = sGamepad && inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_EAST) != 0;
+    static bool sRadialAPrev = false;
+    static bool sRadialBPrev = false;
+    const bool radialAEdge = radialADown && !sRadialAPrev;
+    const bool radialBEdge = radialBDown && !sRadialBPrev;
+    sRadialAPrev = radialADown;
+    sRadialBPrev = radialBDown;
 
     if (squadSubOpen)
     {
@@ -1082,24 +1105,43 @@ void ProcessJoystick_SDL()
             g_radialMenuState.aimY = ry;
             g_radialMenuState.selectedSlice = ComputeRadialSlice(rx, ry, g_radialMenuState.numSlices);
 
-            const bool aDown = SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_SOUTH) != 0;
-            const bool bDown = SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_EAST) != 0;
-            static bool sSubAPrev = false;
-            static bool sSubBPrev = false;
-            const bool aEdge = aDown && !sSubAPrev;
-            const bool bEdge = bDown && !sSubBPrev;
-            sSubAPrev = aDown;
-            sSubBPrev = bDown;
-
-            // Commit in one D-Pad Up hold via RT pull or D-Pad Up release (when a slice is highlighted), or tap A.
-            if (rtDrillEdge || aEdge || (squadDpadReleased && g_radialMenuState.selectedSlice >= 0))
+            // Commit via RT pull, A tap, or releasing D-Pad Up after holding; B goes back.
+            if (rtDrillEdge || radialAEdge || (squadDpadReleased && sSquadHoldMode && g_radialMenuState.selectedSlice >= 0))
             {
-                SDLInput_CloseRadialMenu(true);
+                SDLInput_CloseRadialMenu(g_radialMenuState.selectedSlice >= 0);
             }
-            else if (bEdge)
+            else if (radialBEdge)
             {
                 TapKey(SDL_SCANCODE_BACKSPACE);
                 SDLInput_OpenSquadRadial(false);
+            }
+        }
+    }
+    else if (squadRootOpen && !g_radialMenuState.openedByTouch)
+    {
+        if (!inGameplayRadial || !sGamepad)
+        {
+            SDLInput_CloseRadialMenu(false);
+        }
+        else
+        {
+            if (dpadUpDown && (SDL_GetTicks() - sSquadOpenMs >= 250))
+                sSquadHoldMode = true;
+            g_radialMenuState.aimX = rx;
+            g_radialMenuState.aimY = ry;
+            g_radialMenuState.selectedSlice = ComputeRadialSlice(rx, ry, g_numSquadRadialSlices);
+
+            if (rtDrillEdge || radialAEdge)
+            {
+                SDLInput_CloseRadialMenu(g_radialMenuState.selectedSlice >= 0);
+            }
+            else if (radialBEdge)
+            {
+                SDLInput_CloseRadialMenu(false);
+            }
+            else if (squadDpadReleased && sSquadHoldMode)
+            {
+                SDLInput_CloseRadialMenu(g_radialMenuState.selectedSlice >= 0);
             }
         }
     }
@@ -1112,14 +1154,6 @@ void ProcessJoystick_SDL()
         g_radialMenuState.aimX = rx;
         g_radialMenuState.aimY = ry;
         g_radialMenuState.selectedSlice = ComputeRadialSlice(rx, ry, g_numRadialSlices);
-    }
-    else if (squadRadialHeld && g_radialMenuState.open && g_radialMenuState.kind == RadialKind::SquadRoot)
-    {
-        g_radialMenuState.aimX = rx;
-        g_radialMenuState.aimY = ry;
-        g_radialMenuState.selectedSlice = ComputeRadialSlice(rx, ry, g_numSquadRadialSlices);
-        if (rtDrillEdge && g_radialMenuState.selectedSlice >= 0)
-            SDLInput_CloseRadialMenu(true);
     }
     else if (actionRadialHeld && g_radialMenuState.open && g_radialMenuState.kind == RadialKind::Action)
     {
