@@ -12,7 +12,7 @@ namespace Poseidon
 {
 namespace
 {
-constexpr int kContextControlsVersion = 8;
+constexpr int kContextControlsVersion = 9;
 constexpr int kGamepadButtonA = 0;
 constexpr int kGamepadButtonB = 1;
 constexpr int kGamepadButtonX = 2;
@@ -190,7 +190,7 @@ void ApplyGunnerGamepadDefaults(InputProfile& profile)
     BindButton(profile, UAMoveFastForward, kGamepadButtonLeftStick);
     BindButton(profile, UALockTarget, kGamepadButtonLT);
     BindButton(profile, UARevealTarget, kGamepadButtonLT);
-    BindButton(profile, UALockTargets, kGamepadButtonB);
+    // UALockTargets (Tap B < 150ms) and RMB target-under-cursor (Hold B >= 150ms) are handled in ProcessJoystick_SDL.
 }
 
 void ApplyHeliPilotGamepadDefaults(InputProfile& profile)

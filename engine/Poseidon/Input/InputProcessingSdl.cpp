@@ -1453,10 +1453,11 @@ void ProcessJoystick_SDL()
             GInput.gamepad.stickButtonsToDo[7] = false;
         }
 
-        // B: Tap = Crouch/Stand (Stand->Crouch via Z+Q, Crouch->Stand via Q, Prone->Crouch via Q);
-        //    Hold = Prone (Z) or Stand (Q+Q if prone).
+        // B: On foot: Tap = Crouch/Stand; Hold (280ms) = Prone/Stand.
+        //    In vehicles/aircraft: Tap (<150ms) = Lock Next Target (TAB); Hold (>=150ms) = Target under cursor (RMB).
         static bool sBPrev = false;
         static bool sBHoldFired = false;
+        static bool sBRmbHeld = false;
         static bool sAssumedProne = false;
         static bool sAssumedCrouch = false;
         static Uint64 sBDownMs = 0;
@@ -1465,48 +1466,77 @@ void ProcessJoystick_SDL()
             sAssumedProne = false;
             sAssumedCrouch = false;
         }
-        const bool bDown = inGameplay && sGamepad && !lbHeld && !rbHeld &&
+        const bool bDown = inGameplay && !radialOpenForA && sGamepad && !lbHeld && !rbHeld &&
                            SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_EAST) != 0;
         if (bDown && !sBPrev)
         {
             sBDownMs = nowMs;
             sBHoldFired = false;
         }
-        if (bDown && !sBHoldFired && (nowMs - sBDownMs >= 280))
+        if (inputCtx == InputContext::Infantry)
         {
-            sBHoldFired = true;
-            if (sAssumedProne)
+            if (sBRmbHeld)
             {
-                sAssumedProne = false;
-                sAssumedCrouch = false;
-                TapKey(SDL_SCANCODE_Q);
-                QueueFollowupTap(SDL_SCANCODE_Q);
+                sBRmbHeld = false;
+                SDLInput_BufferMouseButton(1, false);
             }
-            else
+            if (bDown && !sBHoldFired && (nowMs - sBDownMs >= 280))
             {
-                sAssumedProne = true;
-                sAssumedCrouch = false;
-                TapKey(SDL_SCANCODE_Z);
+                sBHoldFired = true;
+                if (sAssumedProne)
+                {
+                    sAssumedProne = false;
+                    sAssumedCrouch = false;
+                    TapKey(SDL_SCANCODE_Q);
+                    QueueFollowupTap(SDL_SCANCODE_Q);
+                }
+                else
+                {
+                    sAssumedProne = true;
+                    sAssumedCrouch = false;
+                    TapKey(SDL_SCANCODE_Z);
+                }
+            }
+            if (!bDown && sBPrev && !sBHoldFired && inGameplay)
+            {
+                if (sAssumedProne)
+                {
+                    sAssumedProne = false;
+                    sAssumedCrouch = true;
+                    TapKey(SDL_SCANCODE_Q);
+                }
+                else if (sAssumedCrouch)
+                {
+                    sAssumedCrouch = false;
+                    TapKey(SDL_SCANCODE_Q);
+                }
+                else
+                {
+                    sAssumedCrouch = true;
+                    TapKey(SDL_SCANCODE_Z);
+                    QueueFollowupTap(SDL_SCANCODE_Q);
+                }
             }
         }
-        if (!bDown && sBPrev && !sBHoldFired && inGameplay)
+        else
         {
-            if (sAssumedProne)
+            if (bDown && !sBHoldFired && (nowMs - sBDownMs >= 150))
             {
-                sAssumedProne = false;
-                sAssumedCrouch = true;
-                TapKey(SDL_SCANCODE_Q);
+                sBHoldFired = true;
+                sBRmbHeld = true;
+                SDLInput_BufferMouseButton(1, true);
             }
-            else if (sAssumedCrouch)
+            if (!bDown && sBPrev)
             {
-                sAssumedCrouch = false;
-                TapKey(SDL_SCANCODE_Q);
-            }
-            else
-            {
-                sAssumedCrouch = true;
-                TapKey(SDL_SCANCODE_Z);
-                QueueFollowupTap(SDL_SCANCODE_Q);
+                if (sBRmbHeld)
+                {
+                    sBRmbHeld = false;
+                    SDLInput_BufferMouseButton(1, false);
+                }
+                else if (!sBHoldFired && inGameplay)
+                {
+                    TapKey(SDL_SCANCODE_TAB);
+                }
             }
         }
         sBPrev = bDown;
