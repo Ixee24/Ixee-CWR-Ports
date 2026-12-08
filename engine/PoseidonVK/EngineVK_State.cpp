@@ -392,7 +392,9 @@ VkDescriptorSet EngineVK::GetOrCreateMaterialDescriptorSet(VkImageView tex0, VkI
 
     imageInfos[1].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     imageInfos[1].imageView = tex1;
-    imageInfos[1].sampler = sampler;
+    // Unit 1 (detail / grass / waterBump / specular) is tiled by texMat1 (e.g. 32x/64x)
+    // and must always use linear+repeat (_samplers[0]), matching GLES32 unit 1.
+    imageInfos[1].sampler = _samplers[0];
 
     imageInfos[2].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     imageInfos[2].imageView = shadowMap;
