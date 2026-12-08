@@ -1239,8 +1239,9 @@ void ProcessJoystick_SDL()
         };
         static const ModifierChord kChords[] = {
             // LB chords (freelook + quick combat actions)
-            {true,  SDL_GAMEPAD_BUTTON_EAST,       SDL_SCANCODE_TAB},      // LB + B: Lock Target
-            {true,  SDL_GAMEPAD_BUTTON_DPAD_UP,    SDL_SCANCODE_KP_PLUS},  // LB + Up: Zoom In
+            {true,  SDL_GAMEPAD_BUTTON_EAST,        SDL_SCANCODE_TAB},         // LB + B: Lock Target
+            {true,  SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_SCANCODE_KP_MULTIPLY}, // LB + R3: Free Camera Toggle
+            {true,  SDL_GAMEPAD_BUTTON_DPAD_UP,     SDL_SCANCODE_KP_PLUS},     // LB + Up: Zoom In
             {true,  SDL_GAMEPAD_BUTTON_DPAD_DOWN,  SDL_SCANCODE_KP_MINUS}, // LB + Down: Zoom Out
             {true,  SDL_GAMEPAD_BUTTON_DPAD_LEFT,  SDL_SCANCODE_X},        // LB + Left: Lean Left
             {true,  SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_SCANCODE_C},        // LB + Right: Lean Right
