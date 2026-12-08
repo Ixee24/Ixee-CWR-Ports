@@ -1399,7 +1399,11 @@ void ProcessJoystick_SDL()
             if (aActionDown)
             {
                 if (!sAPrev)
+                {
                     sACancelled = false;
+                    if (GWorld && GWorld->UI())
+                        GWorld->UI()->ShowActionMenu();
+                }
                 if (lt > dzTrigger || rt > dzTrigger)
                     sACancelled = true;
                 if (dpUp && !sADpadUpPrev)
@@ -1418,7 +1422,7 @@ void ProcessJoystick_SDL()
             sADpadDownPrev = aActionDown && dpDown;
         }
 
-        // Tank / Vehicle Commander: X acts as Left Click (Move-to-cursor / Direct Order)
+        // Tank / Vehicle Commander: X acts as Left Click (Move-to-cursor / Direct Order) and LT acts as Right Click (Target unit under cursor)
         const InputContextResolution ctxRes =
             (inGameplay && GWorld) ? ResolveGameplayInputContext(GWorld->PlayerOn()) : InputContextResolution{};
         const bool isCommanderSeat = inGameplay && !radialOpenForA && (ctxRes.seat == InputSeatContext::Commander);
@@ -1429,6 +1433,13 @@ void ProcessJoystick_SDL()
         {
             sCmdClickPrev = xCmdClick;
             SDLInput_BufferMouseButton(0, xCmdClick);
+        }
+        const bool ltCmdTarget = isCommanderSeat && sGamepad && !lbHeld && !rbHeld && (lt > dzTrigger);
+        static bool sCmdTargetPrev = false;
+        if (ltCmdTarget != sCmdTargetPrev)
+        {
+            sCmdTargetPrev = ltCmdTarget;
+            SDLInput_BufferMouseButton(1, ltCmdTarget);
         }
         if (isCommanderSeat)
         {

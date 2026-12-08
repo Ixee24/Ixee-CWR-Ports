@@ -242,6 +242,12 @@ bool InGameUI::ExecuteActionMenuItem(int index)
     return true;
 }
 
+void InGameUI::ShowActionMenu()
+{
+    if (_actions.Size() > 0)
+        _actions.Refresh(false);
+}
+
 RString InGameUI::GetCommandMenuTexts() const
 {
     if (_menuType == MTNone || !_menuCurrent)

@@ -324,6 +324,7 @@ class InGameUI: public AbstractUI
 
 	RString GetActionMenuTexts() const override;
 	bool ExecuteActionMenuItem(int index) override;
+	void ShowActionMenu() override;
 	RString GetCommandMenuTexts() const override;
 	void SelectAllSquadUnits(bool clearOnly = false) override;
 	bool OpenSquadCategoryByKey(int keyScancode) override;
