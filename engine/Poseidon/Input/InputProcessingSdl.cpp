@@ -1458,19 +1458,12 @@ void ProcessJoystick_SDL()
             GInput.gamepad.stickButtonsToDo[7] = false;
         }
 
-        // B: On foot: Tap = Crouch/Stand; Hold (280ms) = Prone/Stand.
+        // B: On foot: Tap (<250ms) = Crouch/Stand (Q); Hold (>=250ms) = Prone (Z).
         //    In vehicles/aircraft: Tap (<150ms) = Lock Next Target (TAB); Hold (>=150ms) = Target under cursor (RMB).
         static bool sBPrev = false;
         static bool sBHoldFired = false;
         static bool sBRmbHeld = false;
-        static bool sAssumedProne = false;
-        static bool sAssumedCrouch = false;
         static Uint64 sBDownMs = 0;
-        if (!inGameplay)
-        {
-            sAssumedProne = false;
-            sAssumedCrouch = false;
-        }
         const bool bDown = inGameplay && !radialOpenForA && sGamepad && !lbHeld && !rbHeld &&
                            SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_EAST) != 0;
         if (bDown && !sBPrev)
@@ -1485,42 +1478,14 @@ void ProcessJoystick_SDL()
                 sBRmbHeld = false;
                 SDLInput_BufferMouseButton(1, false);
             }
-            if (bDown && !sBHoldFired && (nowMs - sBDownMs >= 280))
+            if (bDown && !sBHoldFired && (nowMs - sBDownMs >= 250))
             {
                 sBHoldFired = true;
-                if (sAssumedProne)
-                {
-                    sAssumedProne = false;
-                    sAssumedCrouch = false;
-                    TapKey(SDL_SCANCODE_Q);
-                    QueueFollowupTap(SDL_SCANCODE_Q);
-                }
-                else
-                {
-                    sAssumedProne = true;
-                    sAssumedCrouch = false;
-                    TapKey(SDL_SCANCODE_Z);
-                }
+                TapKey(SDL_SCANCODE_Z);
             }
             if (!bDown && sBPrev && !sBHoldFired && inGameplay)
             {
-                if (sAssumedProne)
-                {
-                    sAssumedProne = false;
-                    sAssumedCrouch = true;
-                    TapKey(SDL_SCANCODE_Q);
-                }
-                else if (sAssumedCrouch)
-                {
-                    sAssumedCrouch = false;
-                    TapKey(SDL_SCANCODE_Q);
-                }
-                else
-                {
-                    sAssumedCrouch = true;
-                    TapKey(SDL_SCANCODE_Z);
-                    QueueFollowupTap(SDL_SCANCODE_Q);
-                }
+                TapKey(SDL_SCANCODE_Q);
             }
         }
         else
