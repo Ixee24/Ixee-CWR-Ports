@@ -27,6 +27,13 @@ void EngineVK::EndMesh(TLVertexTable& mesh)
 
 void EngineVK::PrepareTriangle(const MipInfo& mip, int specFlags)
 {
+    TextureVK* tex = reinterpret_cast<TextureVK*>(mip._texture);
+    SwitchRenderMode(RMTris);
+    BeginScreenPass();
+    int level = mip._level;
+    _queueNo._actTri = AllocateQueue(_queueNo, tex, level, specFlags);
+    PoseidonAssert(_queueNo._triUsed[_queueNo._actTri]);
+    _prepSpec = specFlags;
 }
 
 void EngineVK::PrepareTriangleTL(const Poseidon::MipInfo& mip, const Poseidon::render::LegacySpec& spec)
