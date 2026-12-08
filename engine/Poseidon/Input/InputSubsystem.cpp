@@ -230,17 +230,6 @@ static bool ModifierHeld(const Input& in, UserAction action, int slot)
             return value >= 0 && value < N_JOYSTICK_AXES && std::fabs(in.gamepad.stickAxis[value]) > 0.8f;
         case INPUT_DEVICE_STICK_POV:
             return value >= 0 && value < N_JOYSTICK_POV && in.gamepad.stickPov[value];
-        case INPUT_DEVICE_STICK_AXIS:
-            if (checkFocus && in.gameFocusLost > 0)
-                return false;
-            if (value < 0 || value >= N_JOYSTICK_AXES)
-                return false;
-            {
-                constexpr float kAxisToDoThreshold = 0.35f;
-                const float cur = in.gamepad.stickAxis[value] * scale;
-                const float old = in.gamepad.stickAxisOld[value] * scale;
-                return cur >= kAxisToDoThreshold && old < kAxisToDoThreshold;
-            }
         default:
             return false;
     }
@@ -352,17 +341,6 @@ static bool ProfileModifierHeld(const Input& in, InputCode modifier, bool checkF
             return value >= 0 && value < N_JOYSTICK_AXES && std::fabs(in.gamepad.stickAxis[value]) > 0.8f;
         case INPUT_DEVICE_STICK_POV:
             return value >= 0 && value < N_JOYSTICK_POV && in.gamepad.stickPov[value];
-        case INPUT_DEVICE_STICK_AXIS:
-            if (checkFocus && in.gameFocusLost > 0)
-                return false;
-            if (value < 0 || value >= N_JOYSTICK_AXES)
-                return false;
-            {
-                constexpr float kAxisToDoThreshold = 0.35f;
-                const float cur = in.gamepad.stickAxis[value] * scale;
-                const float old = in.gamepad.stickAxisOld[value] * scale;
-                return cur >= kAxisToDoThreshold && old < kAxisToDoThreshold;
-            }
         default:
             return false;
     }
