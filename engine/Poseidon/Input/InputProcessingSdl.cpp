@@ -1339,8 +1339,9 @@ void ProcessJoystick_SDL()
             SDLInput_BufferKeyEvent(SDL_SCANCODE_KP_PLUS, sZoomKeyHeld, ts);
         }
 
-        // A: Hold A + D-Pad Up/Down scrolls the game's base action menu ([ / ]); release A executes (RETURN).
+        // A: Hold A + D-Pad Up/Down scrolls the game's base action menu ([ / ]); pull LT/RT to cancel; release A executes (RETURN).
         static bool sAPrev = false;
+        static bool sACancelled = false;
         static bool sADpadUpPrev = false;
         static bool sADpadDownPrev = false;
         const bool radialOpenForA =
@@ -1354,6 +1355,7 @@ void ProcessJoystick_SDL()
         if (radialOpenForA)
         {
             sAPrev = false;
+            sACancelled = false;
             sADpadUpPrev = false;
             sADpadDownPrev = false;
         }
@@ -1361,14 +1363,20 @@ void ProcessJoystick_SDL()
         {
             if (aActionDown)
             {
+                if (!sAPrev)
+                    sACancelled = false;
+                if (lt > dzTrigger || rt > dzTrigger)
+                    sACancelled = true;
                 if (dpUp && !sADpadUpPrev)
                     TapKey(SDL_SCANCODE_LEFTBRACKET);
                 if (dpDown && !sADpadDownPrev)
                     TapKey(SDL_SCANCODE_RIGHTBRACKET);
             }
-            else if (sAPrev && inGameplay)
+            else if (sAPrev)
             {
-                TapKey(SDL_SCANCODE_RETURN);
+                if (inGameplay && !sACancelled)
+                    TapKey(SDL_SCANCODE_RETURN);
+                sACancelled = false;
             }
             sAPrev = aActionDown;
             sADpadUpPrev = aActionDown && dpUp;
