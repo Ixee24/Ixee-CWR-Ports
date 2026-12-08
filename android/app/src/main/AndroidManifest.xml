@@ -24,6 +24,7 @@
         </activity>
         <activity android:name="com.cwr.poseidon.PoseidonSDLActivity"
             android:label="Poseidon"
+            android:process=":game"
             android:exported="false"
             android:alwaysRetainTaskState="true"
             android:launchMode="singleInstance"

@@ -246,7 +246,7 @@ public class LauncherActivity extends Activity {
                 getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                         .edit()
                         .putString(KEY_ASSET_PATH, realPath)
-                        .apply();
+                        .commit();
             } else {
                 Toast.makeText(this, "Could not resolve folder path from URI", Toast.LENGTH_LONG).show();
             }
@@ -286,7 +286,7 @@ public class LauncherActivity extends Activity {
                 .putBoolean(KEY_NOSPLASH, mNoSplashCheck.isChecked())
                 .putBoolean(KEY_DEV, mDevCheck.isChecked())
                 .putString(KEY_EXTRA_ARGS, mExtraArgsInput.getText().toString().trim())
-                .apply();
+                .commit();
     }
 
     private void launchGame() {
