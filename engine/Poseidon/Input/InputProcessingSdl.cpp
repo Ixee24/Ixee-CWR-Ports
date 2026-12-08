@@ -764,7 +764,10 @@ void SDLInput_GamepadRemoved(SDL_JoystickID which)
         GInput.gamepad.stickButtonsToDo[i] = false;
     }
     for (int i = 0; i < N_JOYSTICK_AXES; i++)
+    {
         GInput.gamepad.stickAxis[i] = 0;
+        GInput.gamepad.stickAxisOld[i] = 0;
+    }
     for (int i = 0; i < N_JOYSTICK_POV; i++)
     {
         GInput.gamepad.stickPov[i] = false;
@@ -931,7 +934,10 @@ void ProcessJoystick_SDL()
         GInput.gamepad.stickPovToDo[i] = false;
     }
     for (int i = 0; i < N_JOYSTICK_AXES; i++)
+    {
+        GInput.gamepad.stickAxisOld[i] = GInput.gamepad.stickAxis[i];
         GInput.gamepad.stickAxis[i] = 0;
+    }
 
     if (!sGamepad)
     {
