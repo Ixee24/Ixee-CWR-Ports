@@ -328,6 +328,7 @@ class InGameUI: public AbstractUI
 	void SelectAllSquadUnits(bool clearOnly = false) override;
 	bool OpenSquadCategoryByKey(int keyScancode) override;
 	int GetSquadSubmenuItems(char outLabels[][48], int* outKeys, int maxItems) const override;
+	uintptr_t GetCurrentCommandMenuId() const override;
 
 	void DrawHUD
 	(

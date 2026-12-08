@@ -66,11 +66,13 @@ static const VirtualButtonDef g_driverButtons[] = {
     {"Steer",    0.13f,  0.72f, 0.125f, VB_WASD,         0, 0},
     {"Turbo",    0.26f,  0.80f, 0.048f, VB_KEY,          SDL_SCANCODE_LSHIFT, 0},
     {"Freelook", 0.10f,  0.44f, 0.052f, VB_LOOK,         SDL_SCANCODE_LALT, 0},
-    {"Fire",     0.81f,  0.72f, 0.080f, VB_FIRE_LOOK,    0, 0},
-    {"Zoom",     0.81f,  0.53f, 0.052f, VB_ZOOM_LOOK,    0, 0},
-    {"Weapon",   0.93f,  0.40f, 0.048f, VB_KEY,          SDL_SCANCODE_SPACE, 0},
-    {"Lights",   0.93f,  0.56f, 0.048f, VB_KEY,          SDL_SCANCODE_L, 0},
-    {"Action",   0.70f,  0.64f, 0.054f, VB_ACTION,       0, 0},
+    {"Gas",      0.93f,  0.69f, 0.056f, VB_KEY,          SDL_SCANCODE_W, 0},
+    {"Brake",    0.81f,  0.86f, 0.054f, VB_KEY,          SDL_SCANCODE_S, 0},
+    {"Fire",     0.81f,  0.66f, 0.068f, VB_FIRE_LOOK,    0, 0},
+    {"Zoom",     0.81f,  0.47f, 0.048f, VB_ZOOM_LOOK,    0, 0},
+    {"Weapon",   0.93f,  0.36f, 0.046f, VB_KEY,          SDL_SCANCODE_SPACE, 0},
+    {"Lights",   0.93f,  0.52f, 0.046f, VB_KEY,          SDL_SCANCODE_L, 0},
+    {"Action",   0.69f,  0.72f, 0.052f, VB_ACTION,       0, 0},
     {"Squad",    0.775f, 0.07f, 0.044f, VB_SQUAD_RADIAL, 0, 0},
     {"Radial",   0.880f, 0.07f, 0.044f, VB_RADIAL,       0, 0},
     {"ESC",      0.955f, 0.07f, 0.040f, VB_KEY,          SDL_SCANCODE_ESCAPE, 0},
@@ -353,6 +355,7 @@ void SDLInput_CloseRadialMenu(bool commit)
                 }
                 else if (GWorld && GWorld->UI() && GWorld->UI()->OpenSquadCategoryByKey(sc))
                 {
+                    g_radialMenuState.prevMenuId = GWorld->UI()->GetCurrentCommandMenuId();
                     TapKey(sc);
                     g_radialMenuState.open = true;
                     g_radialMenuState.kind = RadialKind::SquadSub;
@@ -380,8 +383,9 @@ void SDLInput_CloseRadialMenu(bool commit)
                 const auto sc = static_cast<SDL_Scancode>(g_radialMenuState.sliceKeys[sel]);
                 if (sc != SDL_SCANCODE_UNKNOWN)
                 {
+                    g_radialMenuState.prevMenuId = (GWorld && GWorld->UI()) ? GWorld->UI()->GetCurrentCommandMenuId() : 0;
                     TapKey(sc);
-                    // Poll briefly in case this command leads to a nested submenu (e.g. Move -> Dir -> Dist).
+                    // Poll briefly in case this command leads to a nested submenu (e.g. Mount -> Vehicle -> Seat).
                     g_radialMenuState.open = true;
                     g_radialMenuState.waitingForSubmenu = true;
                     g_radialMenuState.submenuWaitFrames = 0;
@@ -999,17 +1003,25 @@ void ProcessJoystick_SDL()
     const bool inGameplayRadial = GApp && GApp->IsInGameplay();
     if (g_radialMenuState.open && g_radialMenuState.kind == RadialKind::SquadSub && g_radialMenuState.waitingForSubmenu)
     {
-        int count = 0;
-        if (GWorld && GWorld->UI())
+        const uintptr_t curMenuId = (GWorld && GWorld->UI()) ? GWorld->UI()->GetCurrentCommandMenuId() : 0;
+        if (curMenuId != g_radialMenuState.prevMenuId)
         {
-            count = GWorld->UI()->GetSquadSubmenuItems(
-                g_radialMenuState.actionLabels, g_radialMenuState.sliceKeys, kMaxRadialSlices);
-        }
-        if (count > 0)
-        {
-            g_radialMenuState.numSlices = count;
-            g_radialMenuState.waitingForSubmenu = false;
-            g_radialMenuState.submenuWaitFrames = 0;
+            int count = 0;
+            if (curMenuId != 0 && GWorld && GWorld->UI())
+            {
+                count = GWorld->UI()->GetSquadSubmenuItems(
+                    g_radialMenuState.actionLabels, g_radialMenuState.sliceKeys, kMaxRadialSlices);
+            }
+            if (count > 0)
+            {
+                g_radialMenuState.numSlices = count;
+                g_radialMenuState.waitingForSubmenu = false;
+                g_radialMenuState.submenuWaitFrames = 0;
+            }
+            else
+            {
+                SDLInput_CloseRadialMenu(false);
+            }
         }
         else if (++g_radialMenuState.submenuWaitFrames > 6)
         {
@@ -1020,12 +1032,19 @@ void ProcessJoystick_SDL()
     const bool aForHold = sGamepad && inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_SOUTH) != 0;
     const bool lbForHold = sGamepad && inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) != 0;
     const bool rbForHold = sGamepad && inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) != 0;
+    const bool dpadUpDown = sGamepad && inGameplayRadial && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_DPAD_UP) != 0;
+    const bool rtDrillDown = sGamepad && inGameplayRadial &&
+                             (SDL_GetGamepadAxis(sGamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) / 32767.0f) > 0.5f;
+    static bool sRtDrillPrev = false;
+    const bool rtDrillEdge = rtDrillDown && !sRtDrillPrev;
+    sRtDrillPrev = rtDrillDown;
+
     const bool squadSubOpen = g_radialMenuState.open && g_radialMenuState.kind == RadialKind::SquadSub;
     const bool utilRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && rbForHold && !lbForHold;
     const bool actionRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && !aForHold && !lbForHold && !rbForHold &&
                                   SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) != 0;
     const bool squadRadialHeld = sGamepad && inGameplayRadial && !squadSubOpen && !aForHold && !lbForHold && !rbForHold &&
-                                 SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_DPAD_UP) != 0;
+                                 dpadUpDown;
 
     static bool sActionRadialPrev = false;
     if (actionRadialHeld && !sActionRadialPrev)
@@ -1047,6 +1066,10 @@ void ProcessJoystick_SDL()
     }
     sSquadRadialPrev = squadRadialHeld;
 
+    static bool sSquadDpadPrev = false;
+    const bool squadDpadReleased = !dpadUpDown && sSquadDpadPrev;
+    sSquadDpadPrev = dpadUpDown;
+
     if (squadSubOpen)
     {
         if (!inGameplayRadial)
@@ -1063,15 +1086,21 @@ void ProcessJoystick_SDL()
             const bool bDown = SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_EAST) != 0;
             static bool sSubAPrev = false;
             static bool sSubBPrev = false;
-            if (aDown && !sSubAPrev)
+            const bool aEdge = aDown && !sSubAPrev;
+            const bool bEdge = bDown && !sSubBPrev;
+            sSubAPrev = aDown;
+            sSubBPrev = bDown;
+
+            // Commit in one D-Pad Up hold via RT pull or D-Pad Up release (when a slice is highlighted), or tap A.
+            if (rtDrillEdge || aEdge || (squadDpadReleased && g_radialMenuState.selectedSlice >= 0))
+            {
                 SDLInput_CloseRadialMenu(true);
-            else if (bDown && !sSubBPrev)
+            }
+            else if (bEdge)
             {
                 TapKey(SDL_SCANCODE_BACKSPACE);
                 SDLInput_OpenSquadRadial(false);
             }
-            sSubAPrev = aDown;
-            sSubBPrev = bDown;
         }
     }
     else if (utilRadialHeld)
@@ -1089,6 +1118,8 @@ void ProcessJoystick_SDL()
         g_radialMenuState.aimX = rx;
         g_radialMenuState.aimY = ry;
         g_radialMenuState.selectedSlice = ComputeRadialSlice(rx, ry, g_numSquadRadialSlices);
+        if (rtDrillEdge && g_radialMenuState.selectedSlice >= 0)
+            SDLInput_CloseRadialMenu(true);
     }
     else if (actionRadialHeld && g_radialMenuState.open && g_radialMenuState.kind == RadialKind::Action)
     {
@@ -1342,6 +1373,30 @@ void ProcessJoystick_SDL()
             sAPrev = aActionDown;
             sADpadUpPrev = aActionDown && dpUp;
             sADpadDownPrev = aActionDown && dpDown;
+        }
+
+        // Tank / Vehicle Commander: X acts as Left Click (Move-to-cursor / Direct Order)
+        const InputContextResolution ctxRes =
+            (inGameplay && GWorld) ? ResolveGameplayInputContext(GWorld->PlayerOn()) : InputContextResolution{};
+        const bool isCommanderSeat = inGameplay && !radialOpenForA && (ctxRes.seat == InputSeatContext::Commander);
+        const bool xCmdClick = isCommanderSeat && sGamepad && !lbHeld && !rbHeld &&
+                               SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_WEST) != 0;
+        static bool sCmdClickPrev = false;
+        if (xCmdClick != sCmdClickPrev)
+        {
+            sCmdClickPrev = xCmdClick;
+            SDLInput_BufferMouseButton(0, xCmdClick);
+        }
+        if (isCommanderSeat)
+        {
+            GInput.gamepad.stickButtons[2] = 0.0f;
+            GInput.gamepad.stickButtonsToDo[2] = false;
+        }
+        if (radialOpenForA)
+        {
+            GInput.gamepad.stickAxis[2] = 0.0f;
+            GInput.gamepad.stickButtons[7] = 0.0f;
+            GInput.gamepad.stickButtonsToDo[7] = false;
         }
 
         // B: Tap = Crouch/Stand (Stand->Crouch via Z+Q, Crouch->Stand via Q, Prone->Crouch via Q);

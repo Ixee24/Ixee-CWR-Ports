@@ -368,6 +368,13 @@ int InGameUI::GetSquadSubmenuItems(char outLabels[][48], int* outKeys, int maxIt
     return count;
 }
 
+uintptr_t InGameUI::GetCurrentCommandMenuId() const
+{
+    if (_menuType == MTNone || !_menuCurrent || _menuCurrent == _menuMain)
+        return 0;
+    return reinterpret_cast<uintptr_t>(_menuCurrent.GetRef());
+}
+
 void InGameUI::ProcessActions(AIUnit* unit)
 {
     if (unit->GetLifeState() != AIUnit::LSAlive || !unit->GetGroup())

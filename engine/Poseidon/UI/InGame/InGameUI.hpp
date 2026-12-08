@@ -80,6 +80,7 @@ public:
 	virtual void SelectAllSquadUnits(bool clearOnly = false) {}
 	virtual bool OpenSquadCategoryByKey(int keyScancode) { return false; }
 	virtual int GetSquadSubmenuItems(char outLabels[][48], int* outKeys, int maxItems) const { return 0; }
+	virtual uintptr_t GetCurrentCommandMenuId() const { return 0; }
 
 	// used to handle mouse movements
 	virtual Vector3 GetCursorDirection() const = 0;

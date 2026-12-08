@@ -61,6 +61,7 @@ struct RadialMenuState
     RadialKind kind = RadialKind::Utility;
     bool waitingForSubmenu = false;
     int submenuWaitFrames = 0;
+    uintptr_t prevMenuId = 0;
     float aimX = 0.0f;
     float aimY = 0.0f;
     int selectedSlice = -1;
