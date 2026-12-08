@@ -12,7 +12,7 @@ namespace Poseidon
 {
 namespace
 {
-constexpr int kContextControlsVersion = 9;
+constexpr int kContextControlsVersion = 10;
 constexpr int kGamepadButtonA = 0;
 constexpr int kGamepadButtonB = 1;
 constexpr int kGamepadButtonX = 2;
@@ -151,10 +151,6 @@ void ApplyFreelookDefaults(InputProfile& profile)
 {
     InputCode lb = InputCode::GamepadBtn(kGamepadButtonLB);
     profile.Bind(UALookAround, lb);
-    BindAxis(profile, UALookUp, kGamepadAxisRightY, lb, -1.0f);
-    BindAxis(profile, UALookDown, kGamepadAxisRightY, lb, 1.0f);
-    BindAxis(profile, UALookLeft, kGamepadAxisRightX, lb, -1.0f);
-    BindAxis(profile, UALookRight, kGamepadAxisRightX, lb, 1.0f);
 }
 
 void ApplyDirectFreelookDefaults(InputProfile& profile)

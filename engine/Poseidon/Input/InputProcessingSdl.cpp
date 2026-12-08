@@ -1085,6 +1085,9 @@ void ProcessJoystick_SDL()
         }
     }
 
+    const bool squadRootOpenNow = g_radialMenuState.open && g_radialMenuState.kind == RadialKind::SquadRoot;
+    const bool squadSubOpenNow = g_radialMenuState.open && g_radialMenuState.kind == RadialKind::SquadSub;
+
     static bool sSquadDpadPrev = false;
     const bool squadDpadReleased = !dpadUpDown && sSquadDpadPrev;
     sSquadDpadPrev = dpadUpDown;
@@ -1098,7 +1101,7 @@ void ProcessJoystick_SDL()
     sRadialAPrev = radialADown;
     sRadialBPrev = radialBDown;
 
-    if (squadSubOpen)
+    if (squadSubOpenNow)
     {
         if (!inGameplayRadial)
         {
@@ -1122,7 +1125,7 @@ void ProcessJoystick_SDL()
             }
         }
     }
-    else if (squadRootOpen && !g_radialMenuState.openedByTouch)
+    else if (squadRootOpenNow && !g_radialMenuState.openedByTouch)
     {
         if (!inGameplayRadial || !sGamepad)
         {
@@ -1172,14 +1175,13 @@ void ProcessJoystick_SDL()
     }
 #endif
 
-    const bool freelookModifier = sGamepad && SDL_GetGamepadButton(sGamepad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) != 0;
     const bool radialBlockingLook =
 #ifdef __ANDROID__
         g_radialMenuState.open && !g_radialMenuState.openedByTouch;
 #else
         false;
 #endif
-    if (!freelookModifier && !radialBlockingLook && (fabsf(rx) > 0.01f || fabsf(ry) > 0.01f))
+    if (!radialBlockingLook && (fabsf(rx) > 0.01f || fabsf(ry) > 0.01f))
     {
         const float lookScale = 0.2f * GInput.gamepad.lookSensitivity;
         float moveX = saturatef(rx * lookScale, -0.6f, 0.6f);
