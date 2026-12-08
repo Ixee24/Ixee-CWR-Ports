@@ -52,7 +52,7 @@ VirtualButtonDef g_mobileButtons[] = {
     {"Action",   0.70f, 0.64f, 0.054f, VB_ACTION,    0, 0},
     {"Reload",   0.93f, 0.40f, 0.048f, VB_KEY,       SDL_SCANCODE_R, 0},
     {"Weapon",   0.93f, 0.25f, 0.048f, VB_KEY,       SDL_SCANCODE_SPACE, 0},
-    {"Stand",    0.94f, 0.73f, 0.048f, VB_KEY,       SDL_SCANCODE_Q, 0},
+    {"Crouch",   0.94f, 0.73f, 0.048f, VB_KEY,       SDL_SCANCODE_Q, 0},
     {"Prone",    0.93f, 0.87f, 0.052f, VB_KEY,       SDL_SCANCODE_Z, 0},
 
     // Top-right utility cluster (other utilities live in the radial menu)
@@ -146,6 +146,11 @@ static const VirtualButtonDef g_commandViewButtons[] = {
     {"Radial",   0.880f, 0.07f, 0.044f, VB_RADIAL,       0, 0},
     {"ESC",      0.955f, 0.07f, 0.040f, VB_KEY,          SDL_SCANCODE_ESCAPE, 0},
 };
+
+bool SDLInput_IsGameplayTouchActive()
+{
+    return GApp && GApp->IsInGameplay() && (GInput.gameFocusLost <= 0);
+}
 
 MobileTouchLayout SDLInput_GetMobileTouchLayout()
 {

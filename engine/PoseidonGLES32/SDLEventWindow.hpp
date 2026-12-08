@@ -366,7 +366,7 @@ class SDLEventWindow
                     t->isRadialTap = false;
                     t->actionScrollAccum = 0.0f;
                     
-                    bool inGameplay = GApp && GApp->IsInGameplay();
+                    bool inGameplay = SDLInput_IsGameplayTouchActive();
 #ifdef __ANDROID__
                     if (inGameplay && g_radialMenuState.open && g_radialMenuState.openedByTouch &&
                         g_radialMenuState.kind == RadialKind::SquadSub && !g_radialMenuState.waitingForSubmenu)
@@ -454,7 +454,7 @@ class SDLEventWindow
             {
                 TouchState* t = GetTouch(event.tfinger.fingerID);
                 if (t) {
-                    bool inGameplay = GApp && GApp->IsInGameplay();
+                    bool inGameplay = SDLInput_IsGameplayTouchActive();
                     
                     if (inGameplay && t->isLook && !t->isMoving && t->buttonId == -1) {
                         // a tap on the right side maps to a left click.
@@ -520,7 +520,7 @@ class SDLEventWindow
                         t->isMoving = true;
                     }
                     
-                    if (GApp && GApp->IsInGameplay()) {
+                    if (SDLInput_IsGameplayTouchActive()) {
 #ifdef __ANDROID__
                         if (t->isRadialTap && g_radialMenuState.open) {
                             const float aspect = (_width > 0 && _height > 0) ? _width / static_cast<float>(_height) : 1.0f;

@@ -86,6 +86,9 @@ extern const int g_numMobileButtons;
 extern VirtualTouchRenderState g_mobileRenderState[32];
 extern bool g_mobileTouchControlsVisible;
 
+/// Returns true when active gameplay (and not a modal dialog such as Retry/End) should receive touch HUD input.
+bool SDLInput_IsGameplayTouchActive();
+
 /// Returns the active touch layout for the player's current seat/camera context.
 MobileTouchLayout SDLInput_GetMobileTouchLayout();
 

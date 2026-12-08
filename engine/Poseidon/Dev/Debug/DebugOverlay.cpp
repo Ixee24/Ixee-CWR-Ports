@@ -1790,7 +1790,7 @@ static void DrawMobileControls() {
     if (!::g_mobileTouchControlsVisible)
         return;
 
-    bool inGameplay = GApp && GApp->IsInGameplay();
+    bool inGameplay = SDLInput_IsGameplayTouchActive();
 
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
     ImGuiIO& io = ImGui::GetIO();
