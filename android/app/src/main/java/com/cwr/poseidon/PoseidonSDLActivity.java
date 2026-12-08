@@ -35,6 +35,15 @@ public class PoseidonSDLActivity extends SDLActivity {
     }
 
     @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // Native PoseidonGame globals cannot be safely re-entered in the same process;
+        // terminate the isolated :game process so subsequent launches start clean.
+        android.os.Process.killProcess(android.os.Process.myPid());
+        System.exit(0);
+    }
+
+    @Override
     protected String[] getArguments() {
         String[] extra = getIntent() != null ? getIntent().getStringArrayExtra(EXTRA_ARGS) : null;
         return extra != null ? extra : new String[0];
